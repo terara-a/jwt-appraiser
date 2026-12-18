@@ -1,0 +1,13 @@
+{
+  "name": "jwt-appraiser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:pages": "node --test tests/*.test.ts",
+    "build:pages": "node scripts/build-pages.ts"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/noto-sans-jp": "0.4.4",
+    "@resvg/resvg-js": "2.6.2"
+  }
+}
