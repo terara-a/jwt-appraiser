@@ -1,3 +1,4 @@
+import {readProgress, saveKey} from './progress.js';
 import {$, element} from './dom.js';
 import {visitor, days, checks, judge, clock, records, newspaper, ending, total} from './game.js';
 
@@ -8,12 +9,11 @@ import {slip, passage, restoreItem, inspectPass, boardingReceipt} from './passag
 let item = 'none';
 // Before this change Mio presented a valid JWT and offered the slip separately.
 let legacy = false;
-const key = 'terastack.jwt-inspector.v3';
 let token, checked;
 let skipped = [];
 let choices = [];
 try {
-  const saved = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('terastack.jwt-inspector.v2') ?? localStorage.getItem('terastack.jwt-inspector.v1'));
+  const saved = readProgress(localStorage);
   const previous = Array.isArray(saved) ? saved : saved?.choices;
   if (Array.isArray(previous) && previous.length <= total && previous.every(x => typeof x === 'boolean')) {
     choices = previous;
@@ -27,7 +27,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({choices, skipped, item, legacy}));
+    localStorage.setItem(saveKey, JSON.stringify({choices, skipped, item, legacy}));
     $('warning').hidden = true;
   } catch {
     $('warning').hidden = false;

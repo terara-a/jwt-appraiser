@@ -9,14 +9,14 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
   const root = await mkdtemp(join(tmpdir(), 'jwt-appraiser-'));
   t.after(() => rm(root, {recursive:true, force:true}));
   await buildPages(root);
-  for (const file of ['client.js', 'dom.js', 'game.js', 'tokens.js', 'crisis.js', 'passage.js', 'style.css', 'crew.svg', 'harbor.svg', 'sign.svg']) {
+  for (const file of ['client.js', 'dom.js', 'progress.js', 'game.js', 'tokens.js', 'crisis.js', 'passage.js', 'style.css', 'crew.svg', 'harbor.svg', 'sign.svg']) {
     await access(join(root, file));
   }
   for (const file of ['index.html', 'client.js', 'style.css']) {
     assert.doesNotMatch(await readFile(join(root, file), 'utf8'), /\.\.\//);
   }
   const game = await readFile(`${root}/index.html`, 'utf8');
-  assert.doesNotMatch(game, /Terastack|MINI GAMES/i);
+  assert.doesNotMatch(game, /<header\b|MINI GAMES/i);
   assert.match(game, /<h1>JWT鑑定士<\/h1>/);
   const meta = Object.fromEntries([...game.split('</head>')[0].matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]+)"/g
