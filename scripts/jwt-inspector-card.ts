@@ -15,7 +15,6 @@ export async function buildInspectorCard(dir: string) {
       <stop offset=".69" stop-color="#132341" stop-opacity="0"/>
     </linearGradient>
     <rect width="1200" height="630" fill="url(#shade)"/>
-    <text x="70" y="100" font-size="30" fill="#ffca74" letter-spacing="2">Terastack</text>
     <text x="62" y="253" font-size="110">JWT鑑定士</text>
     <path d="M72 318h62" stroke="#ffca74" stroke-width="5"/>
     <text x="158" y="334" font-size="44" letter-spacing="6">灯ノ浦の十四日間</text>

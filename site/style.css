@@ -1,27 +1,18 @@
-:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;color:#19342f;background:#f5f7f2;font-synthesis:none;line-height:1.7;--accent:#166c55;--border:#d6dfd6}
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif;color:#19342f;background:#f5f7f2;font-synthesis:none;line-height:1.7;--accent:#166c55}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0}
 a{color:var(--accent);text-underline-offset:4px}
 a:hover{text-decoration-thickness:2px}
 .wrap{max-width:1120px;margin:auto;padding-left:28px;padding-right:28px}
-header{display:flex;justify-content:space-between;align-items:center;padding-top:25px;padding-bottom:25px;border-bottom:1px solid var(--border)}
-.brand{display:flex;gap:12px;align-items:center;font-size:24px;font-weight:800;text-decoration:none}
-.brand>span{font-size:19px}
-nav{display:flex;gap:24px;font-size:14px}
-nav a{text-decoration:none}
-.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--accent);margin:0 0 14px}
 h1{font-size:clamp(34px,5vw,60px);line-height:1.32;letter-spacing:-.035em;margin:0 0 22px;font-weight:750}
 h2{font-size:27px;line-height:1.4;margin:0 0 12px}
 input,select,button{font:inherit}
 button:disabled{opacity:.4;cursor:default}
 [hidden]{display:none!important}
-header.wrap,nav{flex-wrap:wrap}
-header.wrap{gap:12px}
 button {cursor: pointer}
 @media(max-width:650px) {
   .wrap {padding-inline:18px}
-  nav {gap:13px; font-size:12px}
   h2 {font-size:24px}
 }
 @media(prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
@@ -32,22 +23,20 @@ button {cursor: pointer}
 }
 body {min-height: 100vh; background: radial-gradient(ellipse at 50% 30%, #203e55, transparent 75%)}
 .wrap {max-width: 1056px}
-header.wrap {border-color: #ffffff21; padding-block: 16px; margin-bottom: 22px}
 a {color: #dcecea}
-main {padding-bottom: 40px; overflow-wrap: anywhere}
+main {padding-block: clamp(10px, 2.5vw, 24px) 40px; overflow-wrap: anywhere}
 #port {position: relative; background: #263b58; overflow: hidden; border: 1px solid #ffffff36; border-bottom: 0; border-radius: 12px 12px 0 0}
 #port::before, #port::after {content:""; position: absolute; inset:0}
 #port::before {background: url(./harbor.svg) right center / cover no-repeat}
 #port::after {background: linear-gradient(90deg, #0b1c34f7, #112744c9 27%, #18254000 64%)}
 .title {position: relative; z-index: 1; padding: clamp(38px,7vw,84px) 5%; text-shadow: 0 3px #1d294a}
-.eyebrow, .kicker {font: bold 13px/1.5 ui-monospace, monospace; letter-spacing: .13em}
-.eyebrow {color: var(--amber)}
+.kicker {font: bold 13px/1.5 ui-monospace, monospace; letter-spacing: .13em}
 h1 {font-size: clamp(42px, 7vw, 84px); line-height: 1.25; margin: 10px 0; letter-spacing: .02em; font-weight: 900}
 .title p {margin: 0; letter-spacing: .3em; font-weight: bold; font-size: clamp(15px,2vw,22px)}
 .title p::before {content:""; display:inline-block; height: 2px; width: 2em; background: var(--amber); vertical-align: middle; margin-right: 16px}
 .compact .title {padding: 22px 3%}
 .compact h1 {font-size: 30px; margin: 0}
-.compact .eyebrow, .compact p {display: none}
+.compact p {display: none}
 #port.compact::before {background-position: right 48%}
 #port.night::before {filter: brightness(.8) saturate(.82)}
 #port.night::after {background:linear-gradient(90deg,#0b1c34ef, #11274480 50%, transparent), linear-gradient(#061036eb 3%, transparent 83%)}
@@ -142,7 +131,6 @@ pre {padding:14px; background:#183148; border-radius:6px; color:#ffedc5; white-s
 }
 @media (max-width:520px) {
   .wrap {padding-inline:10px}
-  header.wrap {padding:10px 14px; margin-bottom:12px}
   #port::after {background:linear-gradient(90deg,#0b1c34de 0%, #112744ad 48%, transparent 88%)}
   .title {padding-block:52px 26px}
   h1 {font-size:clamp(34px,10.6vw,46px)}

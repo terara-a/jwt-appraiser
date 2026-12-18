@@ -16,6 +16,8 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
     assert.doesNotMatch(await readFile(join(root, file), 'utf8'), /\.\.\//);
   }
   const game = await readFile(`${root}/index.html`, 'utf8');
+  assert.doesNotMatch(game, /Terastack|MINI GAMES/i);
+  assert.match(game, /<h1>JWT鑑定士<\/h1>/);
   const meta = Object.fromEntries([...game.split('</head>')[0].matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]+)"/g
   )].map(([, key, value]) => [key, value]));
