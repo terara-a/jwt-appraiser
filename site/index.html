@@ -43,9 +43,15 @@
     <p><strong>あなたの判断で、物語は複数の結末に分かれます。</strong></p>
     <p>祭りの七日間、そして国境が閉じるまでの七日間。記者の鞄には政府の秘密が、楽士の手には書き換えられた通行証がある。</p>
     <p>発行者（iss）と鍵の識別子（kid）を照合し、署名を検証しよう。港の規則と旅客の事情を踏まえて、通すか、差し戻すかを決めるのはあなただ。</p>
+    <details class="terms">
+      <summary>給与と生活費の仕組み</summary>
+      <p id="terms"></p>
+      <p>毎日3人の審査を終えると自動精算します。借金をしても勤務は続きます。残高で変わるのは、あなた自身の暮らしです。</p>
+    </details>
   </div>
   <div class="start">
     <p id="resume">全14日・42人　時間制限なし</p>
+    <p id="savings"></p>
     <button id="start" disabled>勤務を始める →</button>
     <button id="later" hidden>8日目から始める →</button>
     <button id="reset" class="link" hidden>初日から始める</button>
@@ -65,7 +71,7 @@
   <p class="kicker">勤務記録の引き継ぎ　／　第8日</p>
   <h2 tabindex="-1" id="handover-title">消された朝刊</h2>
   <p>灯送りの祭りは無事に終わった。七つの島に灯台守の声が届いた。<br>しかし翌朝、港に届いた新聞には、あるはずの記事が載っていなかった。</p>
-  <p>前半の21人は全員、規則どおりに審査済みです。成績には8日目以降の21人だけを記録します。</p>
+  <p>前半の21人は全員、規則どおりに審査済みです。成績には8日目以降の21人だけを記録します。<span id="carry"></span></p>
   <button id="takeover">勤務を開始する →</button>
   <button class="link" id="cancel">ホームに戻る</button>
 </section>
@@ -81,7 +87,7 @@
 <section id="desk" hidden>
   <div id="shift" tabindex="-1">
     <h2><span id="day"></span> <span id="headline"></span></h2>
-    <div class="progress"><span id="position"></span><span id="score"></span></div>
+    <div class="progress"><span id="position"></span><span id="score"></span><b id="wallet"></b></div>
   </div>
   <details id="bag" hidden>
     <summary>持ち物　／　ミオの紙片</summary>
@@ -124,13 +130,16 @@
         <p id="verification" role="status"></p>
       </div>
       <p id="error" role="alert" hidden>通行証を処理できませんでした。HTTPS 対応のブラウザで開き直してください。</p>
+      <p id="forecast"></p>
       <div id="actions">
         <button id="deny">差し戻す</button>
         <button id="allow">通す</button>
       </div>
       <div id="report" hidden>
-        <div class="ruling"><b id="stamp"></b><h3 id="result" tabindex="-1" aria-describedby="reason"></h3></div>
+        <div class="ruling"><b id="stamp"></b><h3 id="result" tabindex="-1" aria-describedby="reason charge"></h3></div>
         <p id="reason"></p>
+        <p id="charge"></p>
+        <div id="daily"></div>
         <button id="next"></button>
       </div>
     </div>
@@ -146,6 +155,15 @@
     <p>紙片はオペークアクセストークンでした。端末は文字列を発行元に照会して、有効性と乗船権限を確認しました。このゲームでは照会をブラウザ内で再現しています。</p>
     <a href="https://www.rfc-editor.org/rfc/rfc7662" target="_blank" rel="noopener">Token Introspection（RFC 7662）↗</a>
   </details>
+  <div class="personal">
+    <h3>あなたのその後</h3>
+    <strong id="life"></strong>
+    <p id="after"></p>
+    <details id="accounts">
+      <summary id="period"></summary>
+      <div id="ledger"></div>
+    </details>
+  </div>
   <div id="prize"></div>
   <button id="again">ホームに戻る →</button>
   <p id="stats"></p>

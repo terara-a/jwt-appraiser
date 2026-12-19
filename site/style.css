@@ -201,3 +201,29 @@ pre {padding:14px; background:#183148; border-radius:6px; color:#ffedc5; white-s
 @media (prefers-reduced-motion:no-preference) {
   .new-medal {animation:stamp .45s ease-out}
 }
+
+/* Port authority payroll */
+.terms summary, #savings, #life {color:var(--rust)}
+#savings {margin:-6px 0 12px; font-weight:bold; font-variant-numeric:tabular-nums}
+.progress {gap:6px 12px; flex-wrap:wrap}
+#wallet {color:var(--amber)}
+#charge, #forecast {font-size:14px; font-weight:bold; margin:8px 0 12px; color:#105d49}
+.loss, #charge.loss {color:var(--rust)}
+.payslip {
+  background:#fffaf0; border:1px solid #c8b58c; border-block:2px dashed #b69965;
+  margin:14px 0 18px; padding:14px clamp(12px,3vw,24px); box-shadow:0 3px #decda9;
+}
+.payslip h3 {text-align:center; font-size:17px; letter-spacing:.08em; margin-bottom:8px}
+.pay-row {display:flex; justify-content:space-between; gap:8px; font-size:14px; padding:2px 0; font-variant-numeric:tabular-nums}
+.pay-row b {white-space:nowrap}
+.pay-row.net {border-top:1px dashed #ac9365; margin-top:6px; padding-top:8px; font-weight:bold}
+.night-note {margin-top:10px; font-size:14px; color:#745030}
+.personal {margin-top:20px; padding:14px 0 0; border-top:1px dashed #ba9f70}
+.personal h3 {font-size:18px; margin-bottom:5px}
+.personal strong {display:block; margin-bottom:6px}
+#ledger {max-width:460px}
+#ledger details {margin:4px 0}
+@media(max-width:370px) {
+  .progress, .pay-row {font-size:12px}
+  .progress {column-gap:4px}
+}

@@ -1,3 +1,5 @@
+import {openingBalance, payroll, rates} from './pay.js';
+import {showWallet, showCharge, showFinances} from './payslip.js';
 import {award, firstWeek, medalsKey, readBook, week} from './medals.js';
 import {showAlbum, showAward} from './album.js';
 import {readProgress, saveKey} from './progress.js';
@@ -53,8 +55,8 @@ function showSection(id) {
   $('port').classList.toggle('night', id === 'end' || (id === 'event' && choices.length === total));
 }
 
-function updateScore() {
-  $('score').textContent = '署名確認漏れ ' + skipped.slice(offset).filter(Boolean).length + ' 件';
+function finances() {
+  return payroll(records(choices, legacy), skipped, offset);
 }
 
 function decodedPass() {
@@ -133,7 +135,8 @@ async function present() {
   $('headline').textContent = title;
   $('news').textContent = news;
   $('position').textContent = '本日 ' + (person.slot + 1) + '人目 / 3人';
-  updateScore();
+  showWallet(finances());
+  $('forecast').hidden = false;
   $('face').setAttribute('href', './crew.svg#' + person.id);
   $('name').textContent = person.name;
   const hint = item === 'kept' && person.day === 11 && person.id === 'gen'
@@ -172,7 +175,7 @@ function decide(allow) {
   const person = visitor(choices);
   const answer = judge(person);
   // A non-JWT document has no signature to verify.
-  const missedCheck = !person.opaque && !checked && (allow || answer.field !== 'alg');
+  const missedCheck = !person.opaque && !checked && answer.field !== 'alg';
   if (person.opaque) {
     item = allow ? 'held' : 'refused';
     $('bag').hidden = !allow;
@@ -187,7 +190,10 @@ function decide(allow) {
   $('result').textContent = answer.allow ? '規則上は有効' : '規則上は無効';
   const handoff = person.opaque ? (allow ? ' ミオは紙片を窓口に残して船に乗った。' : ' ミオに紙片を返した。') : '';
   $('reason').textContent = answer.reason + handoff + (missedCheck ? ' 署名の確認が漏れています。' : '');
-  updateScore();
+  const account = finances();
+  showWallet(account);
+  $('forecast').hidden = true;
+  showCharge(account, allow);
   $('next').textContent = choices.length === total ? '国の行方を見る →' : person.slot === 2 ? '翌朝へ →' : '次の旅客へ →';
   $('report').hidden = false;
   $('result').focus({preventScroll:true});
@@ -222,16 +228,19 @@ function finish() {
   $('receipt').textContent = item === 'used' ? JSON.stringify(boardingReceipt, null, 2) : '';
   $('ending').textContent = result.medal.title;
   $('epilogue').textContent = result.text;
-  const log = records(choices, legacy).slice(offset);
+  const history = records(choices, legacy);
+  const account = payroll(history, skipped, offset);
+  showFinances(account);
+  const log = history.slice(offset);
   const aligned = log.filter(entry => entry.granted === entry.allow).length;
-  $('stats').textContent = (offset ? '後半の成績　' : '') + '規則に沿った判断 ' + aligned + ' / ' + log.length + ' 件　署名確認漏れ ' + skipped.slice(offset).filter(Boolean).length + ' 件';
+  $('stats').textContent = (offset ? '後半の成績　' : '') + '規則に沿った判断 ' + aligned + ' / ' + log.length + ' 件　署名確認漏れ ' + account.misses + ' 件';
   $('log-title').textContent = '通行記録を見る';
   $('journal').open = false;
   $('log').replaceChildren(...log.map(({person,allow,reason,granted},i) => {
     const item = element('li', '');
     const heading = person.day + '日目 ' + clock(person.now) + '　' + person.name;
     item.append(element('b', heading), element('div', granted ? '通行許可' : '差し戻し'),
-      element('div', '規則上は' + (allow ? '有効' : '無効') + '。' + reason + (skipped[offset + i] ? ' 署名未確認。' : '')));
+      element('div', '規則上は' + (allow ? '有効' : '無効') + '。' + reason + (account.charges[i].missed ? ' 署名未確認。' : '')));
     return item;
   }));
   $('ending').focus({preventScroll:true});
@@ -262,6 +271,7 @@ function restart(later) {
 function home() {
   showSection('intro');
   showAlbum(book);
+  $('savings').textContent = '所持金　' + finances().balance + ' 灯';
   $('later').hidden = !Object.keys(book).length;
   $('reset').hidden = !choices.length;
   if (choices.length) {
@@ -271,6 +281,10 @@ function home() {
     if (viewed()) $('start').textContent = '前回の結末を見る →';
   }
 }
+
+$('terms').textContent = '初日は' + rates.initial + '灯（とう）から。日給は' + rates.wage + '灯、生活費は毎日' + rates.living +
+  '灯。誤許可・誤拒否は1件につき' + rates.error + '灯、必要な署名の確認漏れは1件につき' + rates.missed + '灯の減給です。両方に該当すると合算されます。';
+$('carry').textContent = '前半の給与と生活費を精算し、所持金' + openingBalance(week) + '灯で始まります。';
 
 // Old saves did not distinguish the final decision from viewing its ending.
 if (run === 'previous' && finished()) recordEnding(null);
