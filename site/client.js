@@ -1,6 +1,8 @@
+import {award, firstWeek, medalsKey, readBook, week} from './medals.js';
+import {showAlbum, showAward} from './album.js';
 import {readProgress, saveKey} from './progress.js';
 import {$, element} from './dom.js';
-import {visitor, days, checks, judge, clock, records, newspaper, ending, total} from './game.js';
+import {visitor, days, checks, judge, clock, records, newspaper, total} from './game.js';
 
 import {ledger, issue, decode, verify} from './tokens.js';
 
@@ -12,13 +14,24 @@ let legacy = false;
 let token, checked;
 let skipped = [];
 let choices = [];
+let offset = 0;
+let run = crypto.randomUUID();
+let book = {};
+try {
+  book = readBook(localStorage);
+} catch {
+  $('medal-warning').hidden = false;
+}
 try {
   const saved = readProgress(localStorage);
   const previous = Array.isArray(saved) ? saved : saved?.choices;
   if (Array.isArray(previous) && previous.length <= total && previous.every(x => typeof x === 'boolean')) {
     choices = previous;
+    if (typeof saved.run === 'string') run = saved.run;
+    if (saved.offset === week && choices.length >= week) offset = week;
     legacy = choices.length >= 11 && saved.legacy !== false;
     item = restoreItem(choices.length, saved.item);
+    if (!saved.run && finished()) run = 'previous';
     skipped = choices.map((_,i) => Array.isArray(saved.skipped) && saved.skipped[i] === true);
   }
 } catch {
@@ -27,7 +40,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({choices, skipped, item, legacy}));
+    localStorage.setItem(saveKey, JSON.stringify({choices, skipped, item, legacy, offset, run}));
     $('warning').hidden = true;
   } catch {
     $('warning').hidden = false;
@@ -35,13 +48,13 @@ function save() {
 }
 
 function showSection(id) {
-  for (const section of ['intro', 'event', 'desk', 'end']) $(section).hidden = section !== id;
+  for (const section of ['intro', 'handover', 'event', 'desk', 'end']) $(section).hidden = section !== id;
   $('port').classList.toggle('compact', id === 'desk');
   $('port').classList.toggle('night', id === 'end' || (id === 'event' && choices.length === total));
 }
 
 function updateScore() {
-  $('score').textContent = '署名確認漏れ ' + skipped.filter(Boolean).length + ' 件';
+  $('score').textContent = '署名確認漏れ ' + skipped.slice(offset).filter(Boolean).length + ' 件';
 }
 
 function decodedPass() {
@@ -181,46 +194,103 @@ function decide(allow) {
   $('report').scrollIntoView({block:'nearest'});
 }
 
+function recordEnding(date) {
+  // Keep medals earned in another tab since this page was opened.
+  try {
+    Object.assign(book, readBook(localStorage));
+  } catch {
+    $('medal-warning').hidden = false;
+  }
+  const result = award(book, choices, item, legacy, run, date);
+  if (result) {
+    try {
+      localStorage.setItem(medalsKey, JSON.stringify(book));
+      $('medal-warning').hidden = true;
+    } catch {
+      $('medal-warning').hidden = false;
+    }
+  }
+  return result;
+}
+
 function finish() {
   showSection('end');
-  const [title, text] = ending(choices, item, legacy);
+  const result = recordEnding(Date.now());
+  showAward(book, result);
   $('terminal').hidden = item !== 'used';
   $('terminal').open = false;
   $('receipt').textContent = item === 'used' ? JSON.stringify(boardingReceipt, null, 2) : '';
-  $('ending').textContent = title;
-  $('epilogue').textContent = text;
-  const log = records(choices, legacy);
+  $('ending').textContent = result.medal.title;
+  $('epilogue').textContent = result.text;
+  const log = records(choices, legacy).slice(offset);
   const aligned = log.filter(entry => entry.granted === entry.allow).length;
-  $('stats').textContent = '規則に沿った判断 ' + aligned + ' / ' + total + ' 件　署名確認漏れ ' + skipped.filter(Boolean).length + ' 件';
+  $('stats').textContent = (offset ? '後半の成績　' : '') + '規則に沿った判断 ' + aligned + ' / ' + log.length + ' 件　署名確認漏れ ' + skipped.slice(offset).filter(Boolean).length + ' 件';
   $('log-title').textContent = '通行記録を見る';
   $('journal').open = false;
   $('log').replaceChildren(...log.map(({person,allow,reason,granted},i) => {
     const item = element('li', '');
     const heading = person.day + '日目 ' + clock(person.now) + '　' + person.name;
     item.append(element('b', heading), element('div', granted ? '通行許可' : '差し戻し'),
-      element('div', '規則上は' + (allow ? '有効' : '無効') + '。' + reason + (skipped[i] ? ' 署名未確認。' : '')));
+      element('div', '規則上は' + (allow ? '有効' : '無効') + '。' + reason + (skipped[offset + i] ? ' 署名未確認。' : '')));
     return item;
   }));
   $('ending').focus({preventScroll:true});
-  $('end').scrollIntoView({block:'nearest'});
+  $('end').scrollIntoView({block:'start'});
 }
 
-function reset() {
+function finished() {
+  return choices.length === total && !passage(total, item);
+}
+
+function viewed() {
+  return finished() && Object.values(book).some(entry => entry.run === run);
+}
+
+function restart(later) {
+  if (choices.length && !viewed() &&
+      !confirm('進行中の勤務を上書きします。獲得した勲章は残ります。よろしいですか？')) return;
+  run = crypto.randomUUID();
   legacy = false;
   item = 'none';
-  choices = [];
-  skipped = [];
+  choices = later ? firstWeek() : [];
+  offset = choices.length;
+  skipped = choices.map(() => false);
   save();
   present();
 }
 
-if (choices.length) {
-  $('resume').textContent = 'このブラウザで ' + choices.length + ' / ' + total + ' 人を審査済み';
-  $('start').textContent = choices.length === total && !passage(total,item) ? '結末を見る →' : '勤務を再開する →';
-  $('reset').hidden = false;
+function home() {
+  showSection('intro');
+  showAlbum(book);
+  $('later').hidden = !Object.keys(book).length;
+  $('reset').hidden = !choices.length;
+  if (choices.length) {
+    $('resume').textContent = (offset ? '後半　' : '') + (choices.length - offset) + ' / ' + (total - offset) + ' 人を審査済み';
+    $('start').textContent = finished() ? '結末を見る →' : '勤務を再開する →';
+    $('intro').classList.toggle('cleared', viewed());
+    if (viewed()) $('start').textContent = '前回の結末を見る →';
+  }
 }
+
+// Old saves did not distinguish the final decision from viewing its ending.
+if (run === 'previous' && finished()) recordEnding(null);
+home();
 $('start').disabled = false;
 $('start').onclick = $('next').onclick = present;
-$('again').onclick = $('reset').onclick = reset;
+$('later').onclick = () => {
+  showSection('handover');
+  $('handover-title').focus();
+};
+$('takeover').onclick = () => restart(true);
+$('cancel').onclick = () => {
+  home();
+  $('later').focus();
+};
+$('again').onclick = () => {
+  home();
+  $('later').focus({preventScroll:true});
+  window.scrollTo(0, 0);
+};
+$('reset').onclick = () => restart(false);
 $('allow').onclick = () => decide(true);
 $('deny').onclick = () => decide(false);
