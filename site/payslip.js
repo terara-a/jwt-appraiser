@@ -32,8 +32,13 @@ export function showWallet(account) {
   $('score').textContent = '署名確認漏れ ' + account.misses + ' 件';
 }
 
-export function showForecast(day, pending) {
-  const {notice, net, tax} = dailyPay(day, pending);
+export function showForecast(day, account) {
+  const previous = account.days.at(-1);
+  $('previous-pay').hidden = !previous;
+  $('previous-pay').open = false;
+  $('previous-slip').replaceChildren();
+  if (previous) $('previous-slip').append(receipt(previous));
+  const {notice, net, tax} = dailyPay(day, account.pending);
   $('tax-news').hidden = !notice;
   $('tax-news').textContent = notice ? '給与通達　' + notice : '';
   $('forecast').hidden = false;
