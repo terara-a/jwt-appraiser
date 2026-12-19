@@ -1,5 +1,5 @@
 import {openingBalance, payroll, rates} from './pay.js';
-import {showWallet, showCharge, showFinances} from './payslip.js';
+import {showWallet, showForecast, showCharge, showFinances} from './payslip.js';
 import {award, firstWeek, medalsKey, readBook, week} from './medals.js';
 import {showAlbum, showAward} from './album.js';
 import {readProgress, saveKey} from './progress.js';
@@ -135,8 +135,9 @@ async function present() {
   $('headline').textContent = title;
   $('news').textContent = news;
   $('position').textContent = '本日 ' + (person.slot + 1) + '人目 / 3人';
-  showWallet(finances());
-  $('forecast').hidden = false;
+  const account = finances();
+  showWallet(account);
+  showForecast(person.day, account.pending);
   $('face').setAttribute('href', './crew.svg#' + person.id);
   $('name').textContent = person.name;
   const hint = item === 'kept' && person.day === 11 && person.id === 'gen'

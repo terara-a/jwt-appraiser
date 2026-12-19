@@ -1,5 +1,5 @@
 import {$, element} from './dom.js';
-import {rates, life} from './pay.js';
+import {rates, life, dailyPay} from './pay.js';
 
 const money = n => n + ' 灯';
 const signed = n => (n > 0 ? '+' : '') + money(n);
@@ -19,6 +19,7 @@ function receipt(day) {
     row('審査規則違反　' + day.errors + '件', signed(-day.errors * rates.error)),
     row('署名確認漏れ　' + day.missed + '件', signed(-day.missed * rates.missed)),
     row('生活費', signed(-rates.living)),
+    ...day.taxes.map(t => row(t.name, signed(-t.amount))),
     row('本日の収支', signed(day.net), day.net < 0 ? 'net loss' : 'net'),
     row('所持金', money(day.before) + ' → ' + money(day.after)),
     element('p', situation.night, 'night-note')
@@ -29,7 +30,15 @@ function receipt(day) {
 export function showWallet(account) {
   $('wallet').textContent = '所持金 ' + money(account.balance);
   $('score').textContent = '署名確認漏れ ' + account.misses + ' 件';
-  $('forecast').textContent = '本日の収支見込　' + signed(rates.wage - rates.living - account.pending);
+}
+
+export function showForecast(day, pending) {
+  const {notice, net, tax} = dailyPay(day, pending);
+  $('tax-news').hidden = !notice;
+  $('tax-news').textContent = notice ? '給与通達　' + notice : '';
+  $('forecast').hidden = false;
+  $('forecast').textContent = '本日の収支見込　' + signed(net) + (tax ? '（徴収額 ' + money(tax) + '）' : '');
+  $('forecast').classList.toggle('loss', net < 0);
 }
 
 export function showCharge(account, granted) {
@@ -57,6 +66,7 @@ export function showFinances(account) {
     row('基本給の合計', signed(account.wage)),
     row('減給の合計', signed(-account.withheld)),
     row('生活費の合計', signed(-account.living)),
+    row('税・協力金の合計', signed(-account.tax)),
     row('最終所持金', money(account.balance), 'net'),
     ...account.days.map(day => {
       const details = element('details', '');

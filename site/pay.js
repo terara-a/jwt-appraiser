@@ -4,6 +4,22 @@ import {perDay} from './game.js';
 // the seven perfect shifts supplied by a day-eight start.
 export const rates = {initial:100, wage:50, living:30, error:20, missed:5};
 
+const levies = [
+  {start:8, name:'国境警備税', amount:10,
+    notice:'国境警備の強化に伴い、本日より国境警備税として日額10灯を徴収する。なお、本措置は一時的なものである。'},
+  {start:10, name:'戦時特別税', amount:10,
+    notice:'情勢の緊迫化に伴い、戦時特別税として日額10灯を追加徴収する。国境警備税の廃止時期は未定とする。'},
+  {start:13, name:'国家存続協力金', amount:10,
+    notice:'国家存続協力金として、日額10灯の自発的な拠出を求める。なお、給与からの天引きとする。'}
+];
+
+export function dailyPay(day, penalty) {
+  const taxes = levies.filter(t => day >= t.start);
+  const tax = taxes.reduce((sum,t) => sum + t.amount, 0);
+  const notice = taxes.find(t => day === t.start)?.notice;
+  return {taxes, tax, notice, net:rates.wage - rates.living - penalty - tax};
+}
+
 export function openingBalance(offset) {
   return rates.initial + offset / perDay * (rates.wage - rates.living);
 }
@@ -26,8 +42,9 @@ export function payroll(log, skipped, offset = 0) {
     const shift = charges.slice(i-perDay, i);
     const errors = shift.filter(c => c.wrong).length;
     const missed = shift.filter(c => c.missed).length;
-    const net = rates.wage - rates.living - errors * rates.error - missed * rates.missed;
-    days.push({day:(offset+i)/perDay, before:balance, errors, missed, net, after:balance+net});
+    const day = (offset+i)/perDay;
+    const {taxes, tax, net} = dailyPay(day, errors * rates.error + missed * rates.missed);
+    days.push({day, before:balance, errors, missed, taxes, tax, net, after:balance+net});
     balance += net;
   }
   const settled = charges.length > 0 && charges.length % perDay === 0;
@@ -36,7 +53,8 @@ export function payroll(log, skipped, offset = 0) {
   const living = days.length * rates.living;
   const withheld = days.reduce((sum,d) => sum + d.errors * rates.error + d.missed * rates.missed, 0);
   const misses = charges.filter(c => c.missed).length;
-  return {opening, balance, days, charges, pending, wage, living, withheld, misses, settled};
+  const tax = days.reduce((sum,d) => sum + d.tax, 0);
+  return {opening, balance, days, charges, pending, wage, living, withheld, tax, misses, settled};
 }
 
 export function life(balance) {

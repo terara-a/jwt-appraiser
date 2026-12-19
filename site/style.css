@@ -208,7 +208,8 @@ pre {padding:14px; background:#183148; border-radius:6px; color:#ffedc5; white-s
 .progress {gap:6px 12px; flex-wrap:wrap}
 #wallet {color:var(--amber)}
 #charge, #forecast {font-size:14px; font-weight:bold; margin:8px 0 12px; color:#105d49}
-.loss, #charge.loss {color:var(--rust)}
+#tax-news {border-top:1px dashed #b38459; padding-top:8px; margin-top:8px; color:#762d1d}
+.loss, #forecast.loss, #charge.loss {color:var(--rust)}
 .payslip {
   background:#fffaf0; border:1px solid #c8b58c; border-block:2px dashed #b69965;
   margin:14px 0 18px; padding:14px clamp(12px,3vw,24px); box-shadow:0 3px #decda9;
