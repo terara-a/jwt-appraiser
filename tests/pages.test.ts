@@ -32,6 +32,13 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
     }
   }
   await checkImports('client.js');
+  assert.ok(game.includes('href="./desk.html"'));
+  const desk = await readFile(join(root, 'desk.html'), 'utf8');
+  assert.ok(desk.includes('./desk.js?v=' + version));
+  assert.ok(desk.includes('./desk.css?v=' + version));
+  await checkImports('desk.js');
+  assert.ok(seen.has('three.js'));
+  await access(join(root, 'three-LICENSE.txt'));
   for (const file of ['pay.js','payslip.js','game.js']) assert.ok(seen.has(file));
   const meta = Object.fromEntries([...game.split('</head>')[0].matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]+)"/g
