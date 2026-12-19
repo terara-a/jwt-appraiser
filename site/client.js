@@ -137,7 +137,7 @@ async function present() {
   $('position').textContent = '本日 ' + (person.slot + 1) + '人目 / 3人';
   const account = finances();
   showWallet(account);
-  showForecast(person.day, account.pending);
+  showForecast(person.day, account);
   $('face').setAttribute('href', './crew.svg#' + person.id);
   $('name').textContent = person.name;
   const hint = item === 'kept' && person.day === 11 && person.id === 'gen'
@@ -198,7 +198,7 @@ function decide(allow) {
   $('next').textContent = choices.length === total ? '国の行方を見る →' : person.slot === 2 ? '翌朝へ →' : '次の旅客へ →';
   $('report').hidden = false;
   $('result').focus({preventScroll:true});
-  $('report').scrollIntoView({block:'nearest'});
+  $('report').scrollIntoView({block:account.settled ? 'start' : 'nearest'});
 }
 
 function recordEnding(date) {

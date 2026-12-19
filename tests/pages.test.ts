@@ -18,6 +18,21 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
   const game = await readFile(`${root}/index.html`, 'utf8');
   assert.doesNotMatch(game, /<header\b|MINI GAMES/i);
   assert.match(game, /<h1><a href="\.\/"[^>]*>JWT鑑定士<\/a><\/h1>/);
+  const version = game.match(/src="\.\/client\.js\?v=([a-f0-9]{16})"/)?.[1];
+  assert.ok(version);
+  assert.ok(game.includes(`href="./style.css?v=${version}"`));
+  const seen = new Set<string>();
+  async function checkImports(file: string) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = await readFile(join(root, file), 'utf8');
+    for (const [, module, suffix] of source.matchAll(/from ['"]\.\/([\w-]+\.js)([^'"]*)['"]/g)) {
+      assert.equal(suffix, `?v=${version}`, file + ' imports ' + module);
+      await checkImports(module);
+    }
+  }
+  await checkImports('client.js');
+  for (const file of ['pay.js','payslip.js','game.js']) assert.ok(seen.has(file));
   const meta = Object.fromEntries([...game.split('</head>')[0].matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]+)"/g
   )].map(([, key, value]) => [key, value]));
