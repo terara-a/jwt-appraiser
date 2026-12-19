@@ -40,16 +40,36 @@
   <div>
     <p class="kicker">灯ノ浦港　旅客審査室</p>
     <h2>この港を、任せます。</h2>
+    <p><strong>あなたの判断で、物語は複数の結末に分かれます。</strong></p>
     <p>祭りの七日間、そして国境が閉じるまでの七日間。記者の鞄には政府の秘密が、楽士の手には書き換えられた通行証がある。</p>
     <p>発行者（iss）と鍵の識別子（kid）を照合し、署名を検証しよう。港の規則と旅客の事情を踏まえて、通すか、差し戻すかを決めるのはあなただ。</p>
   </div>
   <div class="start">
     <p id="resume">全14日・42人　時間制限なし</p>
     <button id="start" disabled>勤務を始める →</button>
-    <p id="save-info">1人ごとにこのブラウザに自動保存</p>
-    <button id="reset" class="link" hidden>最初から始める</button>
+    <button id="later" hidden>8日目から始める →</button>
+    <button id="reset" class="link" hidden>初日から始める</button>
+    <p id="save-info">進行状況と勲章はこのブラウザに自動保存</p>
+  </div>
+  <div class="album">
+    <div class="cabinet"><h2>審査官の勲章</h2><div id="collection"></div></div>
+    <div id="medals"></div>
+    <p>勲章を選ぶと、結末の振り返りや未獲得のヒントを確認できます。</p>
   </div>
 </section>
+<dialog id="medal-dialog" aria-labelledby="medal-name">
+  <div id="detail"></div>
+  <form method="dialog"><button>閉じる</button></form>
+</dialog>
+<section id="handover" class="paper" hidden>
+  <p class="kicker">勤務記録の引き継ぎ　／　第8日</p>
+  <h2 tabindex="-1" id="handover-title">消された朝刊</h2>
+  <p>灯送りの祭りは無事に終わった。七つの島に灯台守の声が届いた。<br>しかし翌朝、港に届いた新聞には、あるはずの記事が載っていなかった。</p>
+  <p>前半の21人は全員、規則どおりに審査済みです。成績には8日目以降の21人だけを記録します。</p>
+  <button id="takeover">勤務を開始する →</button>
+  <button class="link" id="cancel">ホームに戻る</button>
+</section>
+<p id="medal-warning" role="status" hidden>勲章を保存できません。ブラウザの保存設定をご確認ください。</p>
 <p id="warning" role="status" hidden>進行状況を保存できません。このまま遊べますが、ページを閉じると今回の続きから再開できません。</p>
 <section class="paper" id="event" hidden>
   <p class="kicker" id="when"></p>
@@ -126,12 +146,13 @@
     <p>紙片はオペークアクセストークンでした。端末は文字列を発行元に照会して、有効性と乗船権限を確認しました。このゲームでは照会をブラウザ内で再現しています。</p>
     <a href="https://www.rfc-editor.org/rfc/rfc7662" target="_blank" rel="noopener">Token Introspection（RFC 7662）↗</a>
   </details>
+  <div id="prize"></div>
+  <button id="again">ホームに戻る →</button>
   <p id="stats"></p>
   <details id="journal">
     <summary id="log-title"></summary>
     <ol id="log"></ol>
   </details>
-  <button id="again">もう一度、初日から →</button>
 </section>
 <div class="foot"><p>架空の港の規則を使う学習ゲームです。ブラウザ内で教材用の鍵と JWT を生成します。外部への送信はありません。</p>
 <a href="https://www.rfc-editor.org/rfc/rfc7519#section-4.1" target="_blank" rel="noopener">JWT の仕様（RFC 7519）↗</a></div>
