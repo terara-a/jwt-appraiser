@@ -9,7 +9,7 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
   const root = await mkdtemp(join(tmpdir(), 'jwt-appraiser-'));
   t.after(() => rm(root, {recursive:true, force:true}));
   await buildPages(root);
-  for (const file of ['client.js', 'dom.js', 'progress.js', 'medals.js', 'album.js', 'medals.svg', 'game.js', 'tokens.js', 'crisis.js', 'passage.js', 'style.css', 'crew.svg', 'harbor.svg', 'sign.svg']) {
+  for (const file of ['client.js', 'dom.js', 'progress.js', 'medals.js', 'album.js', 'pay.js', 'payslip.js', 'medals.svg', 'game.js', 'tokens.js', 'crisis.js', 'passage.js', 'style.css', 'crew.svg', 'harbor.svg', 'sign.svg']) {
     await access(join(root, file));
   }
   for (const file of ['index.html', 'client.js', 'style.css']) {

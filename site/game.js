@@ -17,7 +17,8 @@ const people = {
 };
 
 const hours = [9, 12, 17];
-export const total = days.length * hours.length;
+export const perDay = hours.length;
+export const total = days.length * perDay;
 const festival = 18;
 
 // Each override describes the document presented, never the correct decision.
