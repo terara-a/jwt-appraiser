@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm, access} from 'node:fs/promises';
+import {appendFile, cp, readdir, mkdtemp, readFile, rm, access} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {buildPages} from '../scripts/build-pages.ts';
@@ -21,25 +21,9 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
   const version = game.match(/src="\.\/client\.js\?v=([a-f0-9]{16})"/)?.[1];
   assert.ok(version);
   assert.ok(game.includes(`href="./style.css?v=${version}"`));
-  const seen = new Set<string>();
-  async function checkImports(file: string) {
-    if (seen.has(file)) return;
-    seen.add(file);
-    const source = await readFile(join(root, file), 'utf8');
-    for (const [, module, suffix] of source.matchAll(/from ['"]\.\/([\w-]+\.js)([^'"]*)['"]/g)) {
-      assert.equal(suffix, `?v=${version}`, file + ' imports ' + module);
-      await checkImports(module);
-    }
-  }
-  await checkImports('client.js');
-  assert.ok(!game.includes('desk.html'));
-  const desk = await readFile(join(root, 'desk.html'), 'utf8');
-  assert.ok(desk.includes('<meta name="robots" content="noindex, nofollow">'));
-  assert.ok(desk.includes('./desk.js?v=' + version));
-  assert.ok(desk.includes('./desk.css?v=' + version));
-  await checkImports('desk.js');
-  assert.ok(seen.has('three.js'));
-  await access(join(root, 'three-LICENSE.txt'));
+  assert.doesNotMatch(game, /3d\/|desk\.html/);
+  const seen = await checkGraph(root, 'client.js', version);
+  assert.ok(!seen.has('three.js'));
   for (const file of ['pay.js','payslip.js','game.js']) assert.ok(seen.has(file));
   const meta = Object.fromEntries([...game.split('</head>')[0].matchAll(
     /<meta (?:name|property)="([^"]+)" content="([^"]+)"/g
@@ -56,4 +40,49 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
   const png = await readFile(`${root}/og.png`);
   assert.equal(png.readUInt32BE(16), Number(meta['og:image:width']));
   assert.equal(png.readUInt32BE(20), Number(meta['og:image:height']));
+});
+
+async function checkGraph(root: string, entry: string, version: string) {
+  const seen = new Set<string>();
+  async function checkImports(file: string) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = await readFile(join(root, file), 'utf8');
+    assert.doesNotMatch(source, /from ['"]\.\.\//);
+    for (const [, module, suffix] of source.matchAll(/from ['"]\.\/([\w-]+\.js)([^'"]*)['"]/g)) {
+      assert.equal(suffix, `?v=${version}`, file + ' imports ' + module);
+      await checkImports(module);
+    }
+  }
+  await checkImports(entry);
+  return seen;
+}
+
+test('3D demo ships independently and demo edits preserve every main file', async t => {
+  const tmp = await mkdtemp(join(tmpdir(), 'jwt-demo-'));
+  t.after(() => rm(tmp, {recursive:true, force:true}));
+  const source = join(tmp, 'source');
+  const before = join(tmp, 'before');
+  const after = join(tmp, 'after');
+  await cp('demo', source, {recursive:true});
+  await buildPages(before, source);
+  const demo = join(before, '3d');
+  const desk = await readFile(join(demo, 'index.html'), 'utf8');
+  assert.ok(desk.includes('<meta name="robots" content="noindex, nofollow">'));
+  const version = desk.match(/src="\.\/desk\.js\?v=([a-f0-9]{16})"/)?.[1];
+  assert.ok(version);
+  assert.ok(desk.includes('./desk.css?v=' + version));
+  const seen = await checkGraph(demo, 'desk.js', version);
+  for (const file of ['three.js', 'game.js', 'tokens.js', 'pay.js']) assert.ok(seen.has(file));
+  await access(join(demo, 'three-LICENSE.txt'));
+
+  await appendFile(join(source, 'harbor.js'), '\n// demo-only change');
+  await buildPages(after, source);
+  const updated = await readFile(join(after, '3d', 'index.html'), 'utf8');
+  assert.ok(!updated.includes('?v=' + version));
+  const main = (await readdir(before)).filter(name => name !== '3d');
+  assert.deepEqual(main.sort(), (await readdir('site')).concat('og.png').sort());
+  for (const file of main) {
+    assert.deepEqual(await readFile(join(before, file)), await readFile(join(after, file)), file);
+  }
 });
