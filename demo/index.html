@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灯ノ浦入港管理局 ｜ JWT鑑定士 3D体験版</title>
+<link rel="stylesheet" href="./desk.css">
+<header><a href="../">← 本編</a><b>灯ノ浦入港管理局</b><button id="sound" aria-pressed="true">音あり</button></header>
+<main>
+  <div class="window">
+    <canvas aria-label="港を望む審査窓口"></canvas>
+    <div class="clock">第 1 日　<time></time></div>
+    <p id="line"></p>
+  </div>
+  <section>
+    <div id="paper">
+      <button id="lift" aria-pressed="false">拡大</button>
+      <h1>旅客通行証</h1>
+      <strong id="name"></strong>
+      <dl>
+        <dt>発行者 iss</dt><dd id="issuer"></dd>
+        <dt>鍵番号 kid</dt><dd id="kid"></dd>
+        <dt>宛先 aud</dt><dd id="aud"></dd>
+        <dt>有効期限 exp</dt><dd id="expiry"></dd>
+      </dl>
+      <small>灯ノ浦港　／　ES256</small>
+      <b id="seal" hidden></b>
+    </div>
+    <div class="machine">
+      <h2>署名鑑定機　<span id="count"></span></h2>
+      <p>iss と kid に合う公開鍵で照合。署名が一致し、現在時刻が期限より前なら許可。</p>
+      <fieldset disabled>
+        <select aria-label="公開鍵"></select>
+        <button id="verify">照合</button>
+        <output aria-live="polite"></output>
+        <button id="allow">許 可</button>
+        <button id="deny">差し戻し</button>
+      </fieldset>
+      <button id="next" hidden></button>
+    </div>
+  </section>
+  <dialog>
+    <h1>初日給与明細</h1>
+    <pre></pre>
+    <p>体験版の記録は保存されません。</p>
+    <a href="./">再挑戦</a>　<a href="../">本編へ →</a>
+  </dialog>
+</main>
+<script type="module" src="./desk.js"></script>
+</html>

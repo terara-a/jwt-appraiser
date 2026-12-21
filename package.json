@@ -9,5 +9,8 @@
   "devDependencies": {
     "@expo-google-fonts/noto-sans-jp": "0.4.4",
     "@resvg/resvg-js": "2.6.2"
+  },
+  "dependencies": {
+    "three": "0.170.0"
   }
 }

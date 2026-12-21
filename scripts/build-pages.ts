@@ -3,8 +3,7 @@ import {join} from 'node:path';
 import {cp, rm, readdir, readFile, writeFile} from 'node:fs/promises';
 import {buildInspectorCard} from './jwt-inspector-card.ts';
 
-export async function buildPages(target: string) {
-  await cp('site', target, {recursive: true});
+async function versionAssets(target: string) {
   // Version the whole module graph together, including imports of unchanged files.
   const files = (await readdir(target)).filter(f => /\.(html|js|css)$/.test(f)).sort();
   const hash = createHash('sha256');
@@ -19,7 +18,22 @@ export async function buildPages(target: string) {
     const versioned = source.replace(/(['"])(\.\/[\w-]+\.(?:js|css))\1/g, `$1$2?v=${version}$1`);
     if (versioned !== source) await writeFile(join(target, file), versioned);
   }
+}
+
+export async function buildPages(target: string, demoSource = 'demo') {
+  await cp('site', target, {recursive:true});
+  await versionAssets(target);
   await buildInspectorCard(target);
+
+  // Copy unversioned sources so the demo needs no runtime imports from the main site.
+  const demo = join(target, '3d');
+  await cp(demoSource, demo, {recursive:true});
+  for (const file of ['game.js', 'tokens.js', 'pay.js', 'crisis.js', 'passage.js']) {
+    await cp(join('site', file), join(demo, file));
+  }
+  await cp('node_modules/three/build/three.module.min.js', join(demo, 'three.js'));
+  await cp('node_modules/three/LICENSE', join(demo, 'three-LICENSE.txt'));
+  await versionAssets(demo);
 }
 
 if (import.meta.main) {
