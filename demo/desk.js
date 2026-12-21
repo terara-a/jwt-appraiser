@@ -9,16 +9,16 @@ const find = selector => document.querySelector(selector);
 const choices = [], skipped = [];
 const lastDay = 5;
 const controls = find('fieldset');
-const result = find('output');
+const notice = find('#notice');
 const next = find('#next');
 const seal = find('#seal');
 let person, token, checked, audio;
-let showVisitor;
+let scene;
 try {
-  showVisitor = harbor(find('canvas'));
+  scene = harbor(find('canvas'));
 } catch {
   // Keep the desk playable on devices without WebGL.
-  showVisitor = () => {};
+  scene = {enter() {}, leave() {}};
   find('canvas').replaceWith('3D表示には WebGL 2 が必要です。');
 }
 
@@ -82,7 +82,6 @@ paper.onclick = () => {
     flip.textContent = 'ドラッグで読取・タップで拡大';
     decoder.disabled = false;
     hint.textContent = 'ここにドロップ またはタップ';
-    result.textContent = 'デコード機で JWT の中身を読み取ってください。';
   } else if (!claims.childElementCount) {
     detail.showModal();
   } else {
@@ -99,7 +98,6 @@ function readPass() {
     decoder.disabled = true;
     hint.textContent = '読取不可';
     flip.textContent = 'JWT 形式ではありません';
-    result.textContent = '署名照合票を発行できません。ルールブックの署名照合の頁を確認してください。';
     return;
   }
   for (const [label,fields] of [['Header',decoded.header],['Payload',decoded.payload]]) {
@@ -156,8 +154,12 @@ function eject(item, source) {
 
 function printSlip({header,payload}) {
   const signature = token.split('.')[2];
-  find('#slip-key').textContent = payload.iss+' / '+header.kid+' · '+header.alg;
-  find('#wax').textContent = header.kid;
+  const issuer = payload.iss === 'akari' ? '灯ノ浦 akari' : '凪島 nagi';
+  find('#akari').style.display = payload.iss === 'akari' ? '' : 'none';
+  find('#nagi').style.display = payload.iss === 'nagi' ? '' : 'none';
+  find('#issuer').textContent = issuer;
+  find('#slip-detail p').textContent = issuer+' · '+header.alg;
+  find('#slip-detail code').textContent = signature;
   find('#proof').textContent = signature.slice(0,12)+'…';
   documents.hidden = false;
   for (const reader of readers) reader.disabled = false;
@@ -165,7 +167,6 @@ function printSlip({header,payload}) {
     find('.machine').scrollIntoView({block:'end'});
   }
   eject(slip,decoder);
-  result.textContent = '照合票を検証機へドラッグ、または機械をタップ。鍵の状態はルールブックへ。';
 }
 
 async function inspect(reader) {
@@ -181,7 +182,6 @@ async function inspect(reader) {
     slip.animate([{transform:'none'}, {transform:`translate(${x}px,${y}px) scale(.45,.02)`,opacity:0},
       {transform:'none'}],{duration:450,easing:'ease-in-out'});
   }
-  result.textContent = '署名を照合中…';
   clickSound(180);
   try {
     const key = reader.dataset.key;
@@ -195,19 +195,17 @@ async function inspect(reader) {
     certificate.classList.toggle('valid',proof.valid);
     certificate.hidden = false;
     eject(certificate,reader);
-    result.textContent = proof.checked ? '台帳と規則を確認して、通行を判断してください。'
-      : '照合票と使用鍵が違います。別の機械で再検証できます。';
     clickSound(480);
     clickSound(680,.08);
   } catch {
-    result.textContent = '照合できませんでした。もう一度お試しください。';
+    notify('検証機のエラー','照合できませんでした。もう一度お試しください。');
   } finally {
     reader.classList.remove('running');
     controls.disabled = false;
   }
 }
 
-slip.onclick = () => detail.showModal();
+slip.onclick = () => find('#slip-detail').showModal();
 draggable(paper,[decoder],() => !decoder.disabled && !claims.childElementCount,readPass);
 draggable(slip,readers,() => !controls.disabled,inspect);
 
@@ -224,6 +222,29 @@ async function collect() {
   }));
 }
 
+let noticeTimer;
+function dismiss() {
+  clearTimeout(noticeTimer);
+  notice.hidden = true;
+}
+notice.querySelector('button').onclick = dismiss;
+function notify(title, text, container = find('main')) {
+  dismiss();
+  container.append(notice);
+  notice.querySelector('strong').textContent = title;
+  notice.querySelector('p').textContent = text;
+  notice.hidden = false;
+  noticeTimer = setTimeout(dismiss, 8000);
+}
+
+function reportMistake(container) {
+  const verdict = judge(person);
+  if (verdict.allow !== choices.at(-1)) {
+    const error = verdict.allow ? '誤って差し戻しました' : '誤って許可しました';
+    notify(person.name+'を'+error,verdict.reason,container);
+  }
+}
+
 async function arrive() {
   next.hidden = seal.hidden = true;
   controls.disabled = true;
@@ -231,7 +252,8 @@ async function arrive() {
   documents.hidden = certificate.hidden = true;
   for (const reader of readers) reader.disabled = true;
   person = visitor(choices);
-  showVisitor(person);
+  paper.style.visibility = 'hidden';
+  find('#line').hidden = true;
   find('#day').textContent = '第 '+person.day+' 日';
   if (person.day > 1 && person.slot === 0) {
     find('#bookmark').textContent = '新規則　'+pagesFor(person.day).length+'頁 ›';
@@ -250,17 +272,20 @@ async function arrive() {
   find('#cover').hidden = false;
   flip.textContent = '通行証を開く';
   hint.textContent = '通行証を開いてください';
-  result.textContent = '通行証を開き、デコード機に入れてください。';
   try {
-    token = await issue(person);
+    const [issued] = await Promise.all([issue(person), scene.enter(person)]);
+    token = issued;
+    find('#line').hidden = false;
+    paper.style.visibility = '';
     paper.disabled = false;
     handOver();
   } catch {
-    result.textContent = '通行証を発行できません。HTTPS または localhost で開いてください。';
+    notify('通行証の発行エラー','HTTPS または localhost で開いてください。');
   }
 }
 
-function decide(allow) {
+async function decide(allow) {
+  dismiss();
   controls.disabled = true;
   choices.push(allow);
   skipped.push(!checked && !person.opaque);
@@ -268,12 +293,12 @@ function decide(allow) {
   seal.textContent = allow ? '許 可' : '差し戻し';
   seal.classList.toggle('ok',allow);
   seal.hidden = false;
-  const verdict = judge(person);
-  result.textContent = (verdict.allow===allow ? '正解' : '誤判定')+'　'+verdict.reason+
-    (checked || person.opaque ? '' : '（署名確認漏れ）');
   next.textContent = choices.length%perDay===0 ? '給与明細を見る' : '次の旅客へ →';
-  next.hidden = false;
   clickSound(105);
+  find('#line').hidden = true;
+  window.scrollTo(0,0);
+  await scene.leave(person.id,allow);
+  next.hidden = false;
 }
 find('#allow').onclick = () => decide(true);
 find('#deny').onclick = () => decide(false);
@@ -285,6 +310,7 @@ next.onclick = async () => {
     await collect();
     next.disabled = false;
     window.scrollTo(0,0);
+    reportMistake();
     return arrive();
   }
   const shift = payroll(records(choices), skipped).days.at(-1);
@@ -297,15 +323,17 @@ next.onclick = async () => {
     '所持金　'+shift.before+' → '+shift.after+' 灯'
   ].join('\n');
   find('#morning').hidden = shift.day === lastDay;
-  find('#complete').hidden = shift.day === lastDay;
+  find('#complete').hidden = shift.day !== lastDay;
   if (shift.day < lastDay) {
     const tomorrow = shift.day+1;
     find('#morning h2').textContent = '翌朝の通達　'+days[shift.day][0];
-    const notice = tomorrow === 5 ? '公開鍵台帳が改訂された。勤務前に必ず確認すること。' : days[shift.day][1];
-    find('#morning p').textContent = notice+' 鑑定ルールブックの'+pagesFor(tomorrow).length+'頁に追記。';
+    const bulletin = tomorrow === 5 ? '公開鍵台帳が改訂された。勤務前に必ず確認すること。' : days[shift.day][1];
+    find('#morning p').textContent = bulletin+' 鑑定ルールブックの'+pagesFor(tomorrow).length+'頁に追記。';
     find('#tomorrow').textContent = tomorrow+'日目へ進む →';
   }
   salary.showModal();
+  reportMistake(salary);
+  salary.onclose = dismiss;
 };
 find('#tomorrow').onclick = async () => {
   salary.close();

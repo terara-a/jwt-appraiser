@@ -45,13 +45,11 @@ h1,h2,.title {display:block;font:bold 22px serif;letter-spacing:.15em;margin:0 0
 h2 {font-size:17px;color:#efcc88}
 #count {float:right}
 fieldset {display:grid;grid-template-columns:1fr 1fr;gap:10px;border:none;margin:0;padding:0;min-width:0}
-output {grid-column:1/-1;background:#0d211d;color:#b8f7bb;box-shadow:inset 0 2px 6px #0009;padding:9px;min-height:64px;font-size:14px}
 #allow,#deny {color:white;background:#217662;border:1px solid #fff5}
 #deny {background:#a03d30}
-#next {width:100%;margin-top:12px}
 dialog {position:fixed}
 dialog::backdrop {background:#101917bb}
-#detail {width:min(94vw,510px);overflow-wrap:anywhere}
+#detail,#slip-detail {width:min(94vw,510px);overflow-wrap:anywhere}
 #detail pre {white-space:pre-wrap}
 #bookmark.new {background:#ffdb81;color:#592011;border-radius:2px;font-weight:bold}
 #morning {margin:20px 0;max-width:320px}
@@ -99,7 +97,6 @@ dialog form button {padding:2px 10px}
 #slip {cursor:grab;user-select:none;touch-action:none;border:3px double #967652;position:relative;transform:rotate(-2deg)}
 #slip.dragging {z-index:5;cursor:grabbing;opacity:.82;transform:scale(.7)}
 #documents span,#documents code {display:block;font:12px/1.6 monospace}
-#documents #wax {margin:4px auto;background:#9a3021;color:#ffe5b9;border:3px double #ed9964;width:34px;border-radius:50%;font:bold 14px/28px serif;box-shadow:1px 2px #651c13}
 #printer {text-align:center;background:#132729;border-top:6px solid #0b1819;color:#bfba9d;padding:3px}
 #certificate {color:#29433d;background:repeating-linear-gradient(#fbf6e7 0 22px,#eee3cf 22px 23px)}
 #match {display:block;margin:5px auto;width:max-content;padding:2px 5px;border:3px double;color:#a03025;transform:rotate(-5deg)}
@@ -123,4 +120,16 @@ dialog form button {padding:2px 10px}
 .machine {scroll-margin-bottom:12px}
 @media(prefers-reduced-motion:reduce) {
   .reader.running::after {animation:none}
+}
+
+#issuer-mark {display:block;width:90px;margin:auto}
+#next {position:absolute;bottom:6%;left:50%;translate:-50% 0;min-width:max-content;padding:12px 24px}
+#rules [hidden] {display:none}
+#notice {position:fixed;z-index:10;top:12px;right:12px;width:min(350px,calc(100vw - 24px));padding:14px;background:#fff1cc;color:#422d24;border-left:6px solid #b13f2d;box-shadow:0 5px 24px #18100970}
+#notice strong {color:#922d1e}
+#notice p {margin:6px 0 0;font-size:14px}
+#notice button {float:right;padding:2px 10px;margin-left:8px}
+@media(prefers-reduced-motion:no-preference) {
+  #notice {animation:slide-in .32s ease-out}
+  @keyframes slide-in {from {transform:translateX(110%)}}
 }
