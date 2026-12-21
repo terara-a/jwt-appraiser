@@ -9,7 +9,7 @@
 <main>
   <div class="window">
     <canvas aria-label="港を望む審査窓口"></canvas>
-    <div class="clock">第 1 日　<time></time></div>
+    <div class="clock"><span id="day"></span>　<time></time></div>
     <p id="line"></p>
   </div>
   <section>
@@ -34,7 +34,7 @@
       <button id="book" aria-haspopup="dialog">
         <small>灯ノ浦入港管理局</small>
         鑑定ルールブック
-        <small>開く　›</small>
+        <small id="bookmark">開く　›</small>
       </button>
     </div>
     <div class="machine">
@@ -72,9 +72,14 @@
     <pre></pre>
   </dialog>
   <dialog id="salary">
-    <h1>初日給与明細</h1>
+    <h1></h1>
     <pre></pre>
-    <p>体験版の記録は保存されません。</p>
+    <div id="morning">
+      <h2></h2>
+      <p></p>
+      <button id="tomorrow">2日目へ進む →</button>
+    </div>
+    <p id="complete" hidden>2日間の勤務終了。体験版の記録は保存されません。</p>
     <a href="./">再挑戦</a>　<a href="../">本編へ →</a>
   </dialog>
 </main>

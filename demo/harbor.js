@@ -62,10 +62,17 @@ export function harbor(canvas) {
   part(scene,box,0xb07a43,0,.87,1.7,30,.06,1);
 
   // Each visitor has a different cap, coat and face.
-  const visitors = [0x26736b,navy,0x853b56].map((coat,i) => {
+  const visitors = new Map();
+  for (const [id,coat,skin,hair] of [
+    ['mio',0x26736b,0xe6a478,0x582b21],
+    ['gen',navy,0xbc8059,0xd5cbbb],
+    ['suzu',0x853b56,0xf2bf92,0x342331],
+    ['ren',0xcb702a,0xb57951,0x322728],
+    ['noa',0x375482,0xe7ae84,0x562f26],
+    ['kai',0x657034,0xd69566,0x312721]
+  ]) {
     const root = group(0,0,0);
-    const skin = [0xe6a478,0xbc8059,0xf2bf92][i];
-    const hair = [0x582b21,0xd5cbbb,0x342331][i];
+    visitors.set(id,root);
     part(root,ball,coat,0,1,0,1,1.15,.55);
     part(root,ball,hair,0,2.57,-.2,.84,.91,.73);
     part(root,ball,skin,0,2.52,.08,.72,.83,.68);
@@ -74,18 +81,19 @@ export function harbor(canvas) {
       part(root,ball,0x301d19,side*.28,2.56,.71,.056,.09,.045);
       part(root,box,hair,side*.29,2.74,.69,.2,.045,.04).rotation.z = side*.12;
       part(root,ball,coat,side*.85,1.14,0,.31,.68,.4).rotation.z = side*.25;
-      if (i===2) part(root,ball,hair,side*.7,2.14,-.1,.27,.62,.35);
+      if (id==='noa') part(root,ball,navy,side*.74,2.5,.02,.15,.29,.29);
+      if (id==='ren') part(root,new T.TorusGeometry(.19,.04,6,16),navy,side*.27,3.19,.83,1,1,1);
+      if (id==='suzu') part(root,ball,hair,side*.7,2.14,-.1,.27,.62,.35);
     }
     part(root,ball,skin,0,2.38,.75,.09,.1,.09);
     part(root,box,0x813f31,0,2.18,.71,.24,.04,.04);
-    if (i===1) part(root,ball,hair,0,2.28,.75,.36,.08,.09);
-    part(root,tube,i===1 ? cream : red,0,1.85,0,.58,.29,.57);
-    part(root,ball,i===1 ? cream : coat,0,3.2,0,.88,.46,.86);
-    part(root,tube,i===2 ? red : navy,0,3,.25,.87,.09,.88);
+    if (id==='gen' || id==='kai') part(root,ball,hair,0,2.28,.75,.36,.08,.09);
+    part(root,tube,id==='gen' ? cream : red,0,1.85,0,.58,.29,.57);
+    part(root,ball,id==='gen' ? cream : coat,0,3.2,0,.88,.46,.86);
+    part(root,tube,id==='suzu' ? red : navy,0,3,.25,.87,.09,.88);
     part(root,ball,0xf7b84f,0,3.23,.85,.14,.14,.055);
     for (let j=0;j<3;j++) part(root,ball,cream,0,1.55-j*.27,.54,.055,.055,.05);
-    return root;
-  });
+  }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pan = 0;
   canvas.addEventListener('pointermove', e => {
@@ -104,12 +112,15 @@ export function harbor(canvas) {
     camera.position.set(pan,2.35,6);
     camera.lookAt(0,2.15,0);
     ship.position.y = Math.sin(t)*.1;
-    for (const v of visitors) v.position.y = Math.sin(t*2)*.022;
+    for (const v of visitors.values()) v.position.y = Math.sin(t*2)*.022;
     renderer.render(scene,camera);
   });
-  return slot => {
-    visitors.forEach((v,i) => v.visible = i===slot);
-    scene.background = new T.Color([0x93d8eb,0x5abde3,0xffa46d][slot]);
+  return ({day,slot,id}) => {
+    const foggy = day === 2;
+    scene.fog.density = foggy ? .078 : .026;
+    scene.fog.color.set(foggy ? 0xc7d4d6 : 0xffe6c5);
+    visitors.forEach((v,key) => v.visible = key===id);
+    scene.background = new T.Color(foggy ? 0xc7d4d6 : [0x93d8eb,0x5abde3,0xffa46d][slot]);
     sun.color.set(slot===2 ? 0xff9955 : 0xffe6b6);
   };
 }

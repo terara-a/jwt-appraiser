@@ -1,6 +1,6 @@
-import {visitor, judge, records, perDay, clock} from './game.js';
+import {visitor, judge, records, perDay, clock, days} from './game.js';
 import {issue, decode, verify, ledger} from './tokens.js';
-import {payroll} from './pay.js';
+import {payroll, rates} from './pay.js';
 import {openBook} from './rules.js';
 import {harbor} from './harbor.js';
 
@@ -158,7 +158,12 @@ async function arrive() {
   controls.disabled = true;
   checked = false;
   person = visitor(choices);
-  showVisitor(person.slot);
+  showVisitor(person);
+  find('#day').textContent = '第 '+person.day+' 日';
+  if (person.day === 2 && person.slot === 0) {
+    find('#bookmark').textContent = '新規則　3頁 ›';
+    find('#bookmark').classList.add('new');
+  }
   find('time').textContent = clock(person.now);
   find('#line').textContent = person.line;
   find('#count').textContent = (person.slot+1)+' / '+perDay;
@@ -212,21 +217,33 @@ function decide(allow) {
   const verdict = judge(person);
   result.textContent = (verdict.allow===allow ? '正解' : '誤判定')+'　'+verdict.reason+
     (checked ? '' : '（署名確認漏れ）');
-  next.textContent = choices.length===perDay ? '給与明細を見る' : '次の旅客へ →';
+  next.textContent = choices.length%perDay===0 ? '給与明細を見る' : '次の旅客へ →';
   next.hidden = false;
   clickSound(105);
 }
 find('#allow').onclick = () => decide(true);
 find('#deny').onclick = () => decide(false);
+const salary = find('#salary');
 next.onclick = () => {
-  if (choices.length<perDay) return arrive();
-  const pay = payroll(records(choices),skipped);
+  if (choices.length%perDay !== 0) return arrive();
+  const shift = payroll(records(choices), skipped).days.at(-1);
+  const withheld = rates.error*shift.errors + rates.missed*shift.missed;
+  find('#salary h1').textContent = '第 '+shift.day+' 日　給与明細';
   find('#salary pre').textContent = [
-    '日給　+'+pay.wage+' 灯　生活費　−'+pay.living+' 灯',
-    '誤判定 '+pay.days[0].errors+' 件　確認漏れ '+pay.misses+' 件',
-    '減給　−'+pay.withheld+' 灯',
-    '所持金　'+pay.opening+' → '+pay.balance+' 灯'
+    '日給　+'+rates.wage+' 灯　生活費　−'+rates.living+' 灯',
+    '誤判定 '+shift.errors+' 件　確認漏れ '+shift.missed+' 件',
+    '減給　−'+withheld+' 灯',
+    '所持金　'+shift.before+' → '+shift.after+' 灯'
   ].join('\n');
-  find('#salary').showModal();
+  find('#morning').hidden = shift.day !== 1;
+  find('#complete').hidden = shift.day !== 2;
+  salary.showModal();
+};
+find('#morning h2').textContent = '翌朝の通達　'+days[1][0];
+find('#morning p').textContent = days[1][1]+' 鑑定ルールブックの3頁に追記。';
+find('#tomorrow').onclick = () => {
+  salary.close();
+  window.scrollTo(0,0);
+  arrive();
 };
 arrive();

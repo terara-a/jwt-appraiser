@@ -33,7 +33,7 @@ export function openBook(book, day) {
     if (index+step < 0 || index+step >= pages.length) return;
     index += step;
     const {date,key,name,rule} = pages[index];
-    page.querySelector('#effective').textContent = '第 '+date+' 日　施行';
+    page.querySelector('#effective').textContent = '第 '+date+' 日　施行'+(date === day && day > 1 ? '　✦ 新規則' : '');
     page.querySelector('h2').textContent = name+'　'+key;
     page.querySelector('#condition').textContent = rule;
     page.querySelector('#note').textContent = notes[key];
