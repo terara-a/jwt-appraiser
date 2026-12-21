@@ -1,6 +1,7 @@
 import {visitor, judge, records, perDay, clock} from './game.js';
-import {issue, verify, ledger} from './tokens.js';
+import {issue, decode, verify, ledger} from './tokens.js';
 import {payroll} from './pay.js';
+import {openBook} from './rules.js';
 import {harbor} from './harbor.js';
 
 const find = selector => document.querySelector(selector);
@@ -10,7 +11,6 @@ const controls = find('fieldset');
 const result = find('output');
 const next = find('#next');
 const seal = find('#seal');
-const lift = find('#lift');
 let person, token, checked, audio;
 let showVisitor;
 try {
@@ -41,28 +41,116 @@ function clickSound(hz) {
   oscillator.stop(audio.currentTime+.17);
 }
 
-function zoom(active) {
-  lift.setAttribute('aria-pressed', String(active));
-  lift.textContent = active ? '戻す' : '拡大';
-}
-lift.onclick = () => zoom(lift.getAttribute('aria-pressed') !== 'true');
-
-// Pick up the pass and return it to the desk on release.
 const paper = find('#paper');
-paper.onpointerdown = event => {
-  if (event.target === lift || !event.isPrimary || event.button !== 0) return;
-  paper.setPointerCapture(event.pointerId);
-  paper.classList.add('dragging');
-  paper.onpointermove = move => {
-    if (move.pointerId !== event.pointerId) return;
-    paper.style.translate = (move.clientX-event.clientX)+'px '+(move.clientY-event.clientY)+'px';
-  };
+const raw = find('#raw');
+const claims = find('#claims');
+const decoder = find('#decoder');
+const hint = find('#hint');
+const flip = find('#flip');
+const detail = find('#detail');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+find('#book').onclick = () => openBook(find('#rules'),person.day);
+
+function handOver() {
+  if (reduced.matches) return;
+  const counter = find('.window').getBoundingClientRect();
+  const desk = paper.getBoundingClientRect();
+  const x = counter.left+counter.width/2 - (desk.left+desk.width/2);
+  const y = counter.top+counter.height*.62 - (desk.top+desk.height/2);
+  paper.animate([
+    {transform:`translate(${x}px,${y}px) scale(.15) rotate(8deg)`,opacity:0},
+    {transform:`translate(${x*.85}px,${y*.74}px) scale(.46) rotate(-8deg)`,opacity:1,offset:.32},
+    {transform:'translateY(-8px) scale(1.05) rotate(-4deg)',offset:.83},
+    {transform:'rotate(-2deg)'}
+  ], {duration:760,easing:'ease-out'});
+}
+
+paper.onclick = event => {
+  if (dragged && event.detail) {
+    dragged = false;
+    return;
+  }
+  if (!find('#cover').hidden) {
+    find('#cover').hidden = true;
+    raw.textContent = token;
+    detail.querySelector('code').textContent = token;
+    raw.hidden = false;
+    flip.textContent = 'ドラッグで読取・タップで拡大';
+    decoder.disabled = false;
+    hint.textContent = 'ここにドロップ またはタップ';
+    result.textContent = 'デコード機で JWT の中身を読み取ってください。';
+  } else if (!claims.childElementCount) {
+    detail.showModal();
+  } else {
+    raw.hidden = !raw.hidden;
+    claims.hidden = !raw.hidden;
+    flip.textContent = raw.hidden ? '元の JWT を見る' : '読取結果に戻る';
+  }
 };
-paper.onlostpointercapture = event => {
-  if (event.target !== paper) return;
-  paper.classList.remove('dragging');
-  paper.style.translate = '';
-  paper.onpointermove = null;
+
+function readPass() {
+  const decoded = decode(token);
+  if (!decoded) {
+    result.textContent = 'JWT の形式を読み取れません。';
+    return;
+  }
+  for (const [label,fields] of [['Header',decoded.header],['Payload',decoded.payload]]) {
+    const heading = document.createElement('strong');
+    heading.textContent = label;
+    claims.append(heading);
+    for (const [key,value] of Object.entries(fields)) {
+      const field = document.createElement('span');
+      const data = document.createElement('b');
+      field.textContent = key;
+      data.textContent = ['exp','nbf'].includes(key) ? clock(value)+' UTC' : value;
+      claims.append(field,data);
+    }
+  }
+  raw.hidden = true;
+  claims.hidden = false;
+  flip.textContent = '元の JWT を見る';
+  hint.textContent = '読取完了・詳細を見る';
+  detail.querySelector('pre').textContent = JSON.stringify(decoded, null, 2);
+  controls.disabled = false;
+  result.textContent = '署名は未照合です。iss と kid に合う公開鍵を選んでください。';
+  clickSound(880);
+}
+decoder.onclick = () => {
+  if (claims.childElementCount) detail.showModal();
+  else readPass();
+};
+
+let dragged = false;
+paper.onpointerdown = start => {
+  if (!start.isPrimary || start.button !== 0) return;
+  dragged = false;
+  if (decoder.disabled || claims.childElementCount) return;
+  paper.setPointerCapture(start.pointerId);
+  const overSlot = event => {
+    const box = decoder.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+  };
+  paper.onpointermove = move => {
+    if (move.pointerId !== start.pointerId) return;
+    const x = move.clientX-start.clientX, y = move.clientY-start.clientY;
+    if (!dragged && Math.hypot(x,y)<6) return;
+    dragged = true;
+    paper.classList.add('dragging');
+    paper.style.translate = x+'px '+y+'px';
+    decoder.classList.toggle('ready',overSlot(move));
+  };
+  paper.onpointerup = end => {
+    if (end.pointerId === start.pointerId && dragged && overSlot(end) && !claims.childElementCount) readPass();
+  };
+  paper.onlostpointercapture = event => {
+    if (event.pointerId !== start.pointerId) return;
+    paper.classList.remove('dragging');
+    decoder.classList.remove('ready');
+    paper.style.translate = '';
+    paper.onpointermove = paper.onpointerup = null;
+  };
 };
 
 async function arrive() {
@@ -75,16 +163,22 @@ async function arrive() {
   find('#line').textContent = person.line;
   find('#count').textContent = (person.slot+1)+' / '+perDay;
   find('#name').textContent = person.name;
-  find('#issuer').textContent = person.payload.iss;
-  find('#kid').textContent = person.header.kid;
-  find('#aud').textContent = person.payload.aud;
-  find('#expiry').textContent = clock(person.payload.exp);
+  paper.disabled = decoder.disabled = true;
+  raw.hidden = claims.hidden = true;
+  raw.textContent = '';
+  claims.replaceChildren();
+  detail.querySelector('pre').textContent = '';
+  detail.querySelector('code').textContent = '';
+  find('#cover').hidden = false;
+  flip.textContent = '通行証を開く';
+  hint.textContent = '通行証を開いてください';
   keys.replaceChildren(...ledger(person.day).map(([iss,kid,state]) =>
     new Option(iss+' / '+kid+'　'+state,iss+'/'+kid)));
-  result.textContent = '未照合　確認漏れは 5 灯の減給';
+  result.textContent = '通行証を開き、デコード機に入れてください。';
   try {
     token = await issue(person);
-    controls.disabled = false;
+    paper.disabled = false;
+    handOver();
   } catch {
     result.textContent = '通行証を発行できません。HTTPS または localhost で開いてください。';
   }
@@ -111,7 +205,7 @@ function decide(allow) {
   controls.disabled = true;
   choices.push(allow);
   skipped.push(!checked);
-  zoom(false);
+
   seal.textContent = allow ? '許 可' : '差し戻し';
   seal.classList.toggle('ok',allow);
   seal.hidden = false;
@@ -127,12 +221,12 @@ find('#deny').onclick = () => decide(false);
 next.onclick = () => {
   if (choices.length<perDay) return arrive();
   const pay = payroll(records(choices),skipped);
-  find('pre').textContent = [
+  find('#salary pre').textContent = [
     '日給　+'+pay.wage+' 灯　生活費　−'+pay.living+' 灯',
     '誤判定 '+pay.days[0].errors+' 件　確認漏れ '+pay.misses+' 件',
     '減給　−'+pay.withheld+' 灯',
     '所持金　'+pay.opening+' → '+pay.balance+' 灯'
   ].join('\n');
-  find('dialog').showModal();
+  find('#salary').showModal();
 };
 arrive();
