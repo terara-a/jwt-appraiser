@@ -86,3 +86,19 @@ test('3D demo ships independently and demo edits preserve every main file', asyn
     assert.deepEqual(await readFile(join(before, file)), await readFile(join(after, file)), file);
   }
 });
+
+test('3D notebook appends new rules in effective-date order without revealing answers', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'jwt-rules-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  await buildPages(root);
+  const {pagesFor} = await import(join(root, '3d', 'rules.js'));
+  const initial = [
+    {date:1, key:'signature', name:'署名照合', rule:'一致のみ'},
+    {date:1, key:'exp', name:'有効期限', rule:'現在より後'}
+  ];
+  assert.deepEqual(pagesFor(1), initial);
+  assert.deepEqual(pagesFor(2), [...initial, {date:2, key:'nbf', name:'利用開始', rule:'現在以前'}]);
+  assert.deepEqual(pagesFor(6).map(({key}: {key:string}) => key),
+    ['signature','exp','nbf','iss','aud','kid','alg','typ']);
+  assert.deepEqual(pagesFor(7), pagesFor(6));
+});
