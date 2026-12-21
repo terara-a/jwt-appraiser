@@ -11,7 +11,13 @@
     <canvas aria-label="港を望む審査窓口"></canvas>
     <div class="clock"><span id="day"></span>　<time></time></div>
     <p id="line"></p>
+    <button id="next" hidden></button>
   </div>
+  <aside id="notice" role="status" hidden>
+    <button aria-label="通知を閉じる">×</button>
+    <strong></strong>
+    <p></p>
+  </aside>
   <section>
     <button id="paper" disabled aria-describedby="hint">
       <span class="title">旅客通行証</span>
@@ -44,8 +50,20 @@
         <div id="documents" hidden>
           <button id="slip" aria-label="署名照合票を拡大">
             <strong>署名照合票</strong>
-            <span id="slip-key"></span>
-            <span id="wax"></span>
+            <svg id="issuer-mark" viewBox="0 0 100 52" aria-hidden="true">
+              <g id="akari" fill="#a53d24">
+                <path d="M43 17 9 9v16zm14 0 34-8v16z" opacity=".38"/>
+                <path d="M37 13 50 4l13 9zm5 1h16v11H42zm-4 10h24v4H38zm6 4h12l5 17H39z"/>
+                <path fill="#ffdf8b" d="M46 15h8v8h-8zM42 33h16l1 5H41z"/>
+                <path d="M15 48q35-14 70 0z"/>
+              </g>
+              <g id="nagi" fill="#176560">
+                <circle cx="67" cy="15" r="10" fill="#d98a32"/>
+                <path d="M10 37 38 9l18 21 9-8 21 15z"/>
+                <path d="M12 42q9-5 18 0t18 0 18 0 18 0M24 48q8-4 16 0t16 0 16 0" stroke="#176560" fill="none" stroke-width="3"/>
+              </g>
+            </svg>
+            <span id="issuer"></span>
             <code id="proof"></code>
           </button>
           <div id="printer" aria-live="polite">
@@ -58,11 +76,9 @@
             </div>
           </div>
         </div>
-        <output aria-live="polite"></output>
         <button id="allow">許 可</button>
         <button id="deny">差し戻し</button>
       </fieldset>
-      <button id="next" hidden></button>
     </div>
   </section>
   <dialog id="rules" aria-labelledby="book-title">
@@ -85,6 +101,12 @@
       <button id="forward">次頁 →</button>
     </nav>
     <small>左右にスライドしてページをめくる</small>
+  </dialog>
+  <dialog id="slip-detail" aria-labelledby="slip-title">
+    <form method="dialog"><button aria-label="閉じる">×</button></form>
+    <h1 id="slip-title">署名照合票</h1>
+    <p></p>
+    <code></code>
   </dialog>
   <dialog id="detail" aria-labelledby="detail-title">
     <form method="dialog"><button aria-label="閉じる">×</button></form>

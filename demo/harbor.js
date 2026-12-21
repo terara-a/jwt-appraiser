@@ -94,33 +94,65 @@ export function harbor(canvas) {
     part(root,ball,0xf7b84f,0,3.23,.85,.14,.14,.055);
     for (let j=0;j<3;j++) part(root,ball,cream,0,1.55-j*.27,.54,.055,.055,.05);
   }
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let pan = 0;
   canvas.addEventListener('pointermove', e => {
-    if (!reduced) pan = (e.offsetX/canvas.clientWidth-.5)*1.6;
+    if (!reduced.matches) pan = (e.offsetX/canvas.clientWidth-.5)*1.6;
   });
   new ResizeObserver(() => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth/canvas.clientHeight;
     camera.updateProjectionMatrix();
   }).observe(canvas);
+  let motion;
+  function walk(root, entering, direction) {
+    if (reduced.matches) {
+      root.visible = entering;
+      root.position.set(0,0,0);
+      root.rotation.set(0,0,0);
+      return;
+    }
+    // Walk from beyond the visible edge to the counter, or back out of frame.
+    const edge = 6*Math.tan(T.MathUtils.degToRad(camera.fov/2))*canvas.clientWidth/canvas.clientHeight+1.6;
+    return new Promise(resolve => {
+      motion = {root, entering, direction, edge, start:performance.now(), resolve};
+    });
+  }
+
   let last = 0;
   renderer.setAnimationLoop(ms => {
     if (ms-last<33) return;
     last = ms;
-    const t = reduced ? 0 : ms/1000;
+    const t = reduced.matches ? 0 : ms/1000;
     camera.position.set(pan,2.35,6);
     camera.lookAt(0,2.15,0);
     ship.position.y = Math.sin(t)*.1;
     for (const v of visitors.values()) v.position.y = Math.sin(t*2)*.022;
+    if (motion) {
+      const {root,entering,direction,edge,start,resolve} = motion;
+      const progress = Math.min(1,Math.max(0,(ms-start)/800));
+      const away = entering ? 1-progress : progress;
+      const stride = away*away*edge;
+      root.position.x = (entering ? -1 : direction)*stride;
+      root.position.y += Math.abs(Math.sin(stride*3))*.085;
+      root.rotation.y = direction*Math.min(1,away*3)*1.12;
+      root.rotation.z = Math.sin(stride*3)*.035;
+      if (progress === 1) {
+        root.visible = entering;
+        motion = null;
+        resolve();
+      }
+    }
     renderer.render(scene,camera);
   });
-  return ({day,slot,id}) => {
+  function enter({day,slot,id}) {
     const foggy = day === 2;
     scene.fog.density = foggy ? .078 : .026;
     scene.fog.color.set(foggy ? 0xc7d4d6 : 0xffe6c5);
     visitors.forEach((v,key) => v.visible = key===id);
     scene.background = new T.Color(foggy ? 0xc7d4d6 : [0x93d8eb,0x5abde3,0xffa46d][slot]);
     sun.color.set(slot===2 ? 0xff9955 : 0xffe6b6);
-  };
+    return walk(visitors.get(id),true,1);
+  }
+  return {enter, leave: (id,allow) => walk(visitors.get(id),false,allow ? 1 : -1)};
 }
