@@ -38,10 +38,26 @@
       </button>
     </div>
     <div class="machine">
-      <h2>署名鑑定機　<span id="count"></span></h2>
+      <h2>署名検証機　<span id="count"></span></h2>
       <fieldset disabled>
-        <select aria-label="公開鍵"></select>
-        <button id="verify">照合</button>
+        <div id="readers"></div>
+        <div id="documents" hidden>
+          <button id="slip" aria-label="署名照合票を拡大">
+            <strong>署名照合票</strong>
+            <span id="slip-key"></span>
+            <span id="wax"></span>
+            <code id="proof"></code>
+          </button>
+          <div id="printer" aria-live="polite">
+            <small>証明書 排出口</small>
+            <div id="certificate" hidden>
+              <strong>署名検証証明書</strong>
+              <span id="used"></span>
+              <b id="match"></b>
+              <small>灯ノ浦港　署名検証局</small>
+            </div>
+          </div>
+        </div>
         <output aria-live="polite"></output>
         <button id="allow">許 可</button>
         <button id="deny">差し戻し</button>
@@ -57,7 +73,12 @@
       <h2></h2>
       <strong id="condition"></strong>
       <p id="note"></p>
+      <table id="ledger" hidden>
+        <thead><tr><th>発行者</th><th>kid</th><th>状態</th></tr></thead>
+        <tbody></tbody>
+      </table>
     </article>
+    <button id="jump">公開鍵台帳へ</button>
     <nav>
       <button id="back">← 前頁</button>
       <span id="folio"></span>
@@ -79,7 +100,7 @@
       <p></p>
       <button id="tomorrow">2日目へ進む →</button>
     </div>
-    <p id="complete" hidden>2日間の勤務終了。体験版の記録は保存されません。</p>
+    <p id="complete" hidden>5日間の勤務終了。体験版の記録は保存されません。</p>
     <a href="./">再挑戦</a>　<a href="../">本編へ →</a>
   </dialog>
 </main>
