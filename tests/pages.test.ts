@@ -73,7 +73,7 @@ test('3D demo ships independently and demo edits preserve every main file', asyn
   assert.ok(version);
   assert.ok(desk.includes('./desk.css?v=' + version));
   const seen = await checkGraph(demo, 'desk.js', version);
-  for (const file of ['three.js', 'game.js', 'tokens.js', 'pay.js']) assert.ok(seen.has(file));
+  for (const file of ['three.js', 'game.js', 'tokens.js', 'pay.js', 'drag.js', 'rules.js']) assert.ok(seen.has(file));
   await access(join(demo, 'three-LICENSE.txt'));
 
   await appendFile(join(source, 'harbor.js'), '\n// demo-only change');
@@ -101,4 +101,24 @@ test('3D notebook appends new rules in effective-date order without revealing an
   assert.deepEqual(pagesFor(6).map(({key}: {key:string}) => key),
     ['signature','exp','nbf','iss','aud','kid','alg','typ']);
   assert.deepEqual(pagesFor(7), pagesFor(6));
+});
+
+test('3D ledger revises trust independently of the signature result', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'jwt-ledger-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  await buildPages(root);
+  const {ledgerRows} = await import(join(root, '3d', 'rules.js'));
+  const {visitor, judge} = await import(join(root, '3d', 'game.js'));
+  const {issue, verify} = await import(join(root, '3d', 'tokens.js'));
+  assert.ok(ledgerRows(1).every((row: {old:string|null}) => row.old === null));
+  assert.deepEqual(ledgerRows(3)[2], {iss:'nagi',kid:'N1',old:'有効',state:'協定停止'});
+  assert.deepEqual(ledgerRows(5).slice(0,2), [
+    {iss:'akari',kid:'A1',old:'有効',state:'失効'},
+    {iss:'akari',kid:'A2',old:'待機中',state:'有効'}
+  ]);
+  const pass = visitor(Array(13).fill(false));
+  const token = await issue(pass);
+  assert.equal((await verify(token,'akari/A2',5)).checked, false);
+  assert.equal((await verify(token,'akari/A1',5)).valid, true);
+  assert.equal(judge(pass).field, 'kid');
 });

@@ -1,7 +1,8 @@
+import {ledger} from './tokens.js';
 import {checks} from './game.js';
 
 const notes = {
-  signature:'発行者 iss と鍵番号 kid が両方合う公開鍵を選び、署名鑑定機で照合する。デコードだけでは署名の正しさは分からない。鍵が違うときは選び直すこと。',
+  signature:'JWT 形式の通行証が必要。照合票の iss と kid に合う検証機で署名を確認し、台帳で鍵の有効性も確かめる。署名一致だけでは許可できない。',
   exp:'時計と通行証の exp を UTC で比べる。期限と同じ時刻になったら、もう通せない。署名が一致しても、期限切れは差し戻す。',
   nbf:'利用開始時刻ちょうどから通行できる。',
   iss:'凪島との協定は停止中。発行者も確認する。',
@@ -22,8 +23,35 @@ export function pagesFor(day) {
   return [...pages.values()];
 }
 
-export function openBook(book, day) {
+// Keep the original entry visible under the red correction.
+export function ledgerRows(day) {
+  const first = ledger(1);
+  return ledger(day).map(([iss,kid,state]) => {
+    const original = first.find(([issuer,id]) => issuer===iss && id===kid)?.[2];
+    return {iss,kid,state,old:original === state ? null : original};
+  });
+}
+
+export function openBook(book, day, rustle) {
   const pages = pagesFor(day);
+  const register = book.querySelector('#ledger');
+  const jump = book.querySelector('#jump');
+  pages.push({key:'ledger', name:'公開鍵台帳', date:day});
+  const body = register.querySelector('tbody');
+  body.replaceChildren();
+  for (const {iss,kid,state,old} of ledgerRows(day)) {
+    const row = body.insertRow();
+    row.insertCell().textContent = iss;
+    row.insertCell().textContent = kid;
+    const cell = row.insertCell();
+    if (old) {
+      const struck = document.createElement('s');
+      struck.textContent = old;
+      cell.append(struck,' ');
+      cell.className = 'revised';
+    }
+    cell.append(state);
+  }
   const page = book.querySelector('article');
   const back = book.querySelector('#back');
   const forward = book.querySelector('#forward');
@@ -32,20 +60,27 @@ export function openBook(book, day) {
   function turn(step) {
     if (index+step < 0 || index+step >= pages.length) return;
     index += step;
+    rustle();
     const {date,key,name,rule} = pages[index];
-    page.querySelector('#effective').textContent = '第 '+date+' 日　施行'+(date === day && day > 1 ? '　✦ 新規則' : '');
-    page.querySelector('h2').textContent = name+'　'+key;
-    page.querySelector('#condition').textContent = rule;
-    page.querySelector('#note').textContent = notes[key];
+    const isLedger = key === 'ledger';
+    register.hidden = !isLedger;
+    page.querySelector('#condition').hidden = isLedger;
+    page.querySelector('#effective').textContent = '第 '+date+' 日'+
+      (isLedger ? '　現在' : '　施行'+(date === day && day > 1 ? '　✦ 新規則' : ''));
+    page.querySelector('h2').textContent = isLedger ? name : name+'　'+key;
+    page.querySelector('#condition').textContent = rule ?? '';
+    page.querySelector('#note').textContent = isLedger ? '「有効」の鍵だけを認める。' : notes[key];
+    jump.textContent = isLedger ? '規則に戻る' : '公開鍵台帳へ';
     book.querySelector('#folio').textContent = (index+1)+' / '+pages.length;
     back.disabled = index === 0;
     forward.disabled = index === pages.length-1;
     if (step && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      page.animate([{transform:'perspective(600px) rotateY('+step*65+'deg)',opacity:.3},
+      page.animate([{transform:'perspective(600px) rotateY('+Math.sign(step)*65+'deg)',opacity:.3},
         {transform:'none',opacity:1}], {duration:280,easing:'ease-out'});
     }
   }
 
+  jump.onclick = () => turn(register.hidden ? pages.length-1-index : -index);
   back.onclick = () => turn(-1);
   forward.onclick = () => turn(1);
   book.onkeydown = event => {
