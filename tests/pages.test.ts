@@ -32,8 +32,9 @@ test('Pages serves all game assets and the share card under /jwt-appraiser/', as
     }
   }
   await checkImports('client.js');
-  assert.ok(game.includes('href="./desk.html"'));
+  assert.ok(!game.includes('desk.html'));
   const desk = await readFile(join(root, 'desk.html'), 'utf8');
+  assert.ok(desk.includes('<meta name="robots" content="noindex, nofollow">'));
   assert.ok(desk.includes('./desk.js?v=' + version));
   assert.ok(desk.includes('./desk.css?v=' + version));
   await checkImports('desk.js');
