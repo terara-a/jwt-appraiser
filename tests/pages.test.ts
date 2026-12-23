@@ -138,7 +138,7 @@ test('chart has a portable module graph and an independent cache version', async
   assert.ok(html.includes('chart.css?v='+version));
   assert.doesNotMatch(html,/\.\.\//);
   const graph = await checkGraph(chart,'play.js',version);
-  assert.deepEqual([...graph].sort(),['play.js','proof.js','story.js']);
+  assert.deepEqual([...graph].sort(),['play.js','proof.js','story.js','voyage.js']);
   for (const f of ['crew.svg','sign.svg','coast.svg']) await access(join(chart,f));
   await appendFile(join(source,'story.js'),'\n// story change');
   await buildPages(after,'demo',source);

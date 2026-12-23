@@ -1,93 +1,58 @@
-import {ledger,issue,read,check} from './proof.js';
-import {routes,choices,finalOptions,ending} from './story.js';
+import {ledger,issue,read,check,assessment,respond} from './proof.js';
+import {routes} from './story.js';
+import {days,times,people,itinerary,festival,tomorrow,ports,replay,tracks,sunset} from './voyage.js';
 
 const $ = id => document.getElementById(id);
-const key = 'jwt-appraiser.chart.v1';
-const phases = {
-  start:[3,'朝便'], letter:[5,'朝の便り'], power:[5,'正午'], last:[7,'最終便'],
-  decide:[7,'最終便'], temporary:[7,'桟橋'], night:[7,'灯送りの夜'], dawn:[8,'明け方'], end:[7,'消灯'], receipt:[8,'明け方']
-};
-function restore() {
-  try {
-    const s = JSON.parse(localStorage.getItem(key));
-    if (!s || !Object.hasOwn(phases,s.phase)) return;
-    if (s.phase!=='start' && !Object.hasOwn(routes,s.route)) return;
-    if (!['start','letter','power'].includes(s.phase) && !['light','office'].includes(s.power)) return;
-    if (s.phase==='temporary' && !finalOptions(s.route,s.power).includes('ask')) return;
-    if (['night','dawn','end','receipt'].includes(s.phase)) ending(s.route,s.power,s.action);
-    return {
-      phase:s.phase,
-      route:s.phase!=='start'?s.route:undefined,
-      power:phases[s.phase][0]>=7?s.power:undefined,
-      action:['night','dawn','end','receipt'].includes(s.phase)?s.action:undefined
-    };
-  } catch { return; }
+const key='jwt-appraiser.chart.v2';
+const albumKey=key+'.album';
+function save(name,value) {
+  try {localStorage.setItem(name,JSON.stringify(value));}
+  catch {$('storage').textContent='保存できません。この画面のまま続けてください。';}
 }
-let state = restore() ?? {phase:'start'};
-let selected;
-let generation = 0;
-function go(phase,delta={}) {
-  state = {...state,...delta,phase};
-  try { localStorage.setItem(key, JSON.stringify(state)); }
-  catch { $('storage').textContent = 'このブラウザでは進行を保存できません。'; }
+function load(name) {
+  try {return JSON.parse(localStorage.getItem(name));} catch {return null;}
+}
+function restore() {
+  const data=load(key);
+  try {
+    const s=replay(data.log);
+    if (data.night && (!data.log.length || data.log.length%3)) return;
+    if (!Array.isArray(data.reports) || data.reports.length!==data.log.length ||
+        data.reports.some(r=>typeof r!=='string')) return;
+    if (data.sail && (data.log.length!==42 || s.boat!=='keep')) return;
+    return data;
+  } catch {return;}
+}
+const album=load(albumKey);
+let book=Array.isArray(album)?album.filter(item=>typeof item==='string' && Object.hasOwn(ports,item)):[];
+let game=restore()??{log:[],reports:[]};
+let selected, generation=0;
+let reports=[];
+const tickets = new WeakMap();
+function ticket(paper) {
+  // Both presentations of the same one-use ticket share the original JWT.
+  // After reload the saved boarding decision, not the bytes, identifies use.
+  if (tickets.has(paper)) return tickets.get(paper);
+  const value=issue(paper.kid,paper.sub,paper.fields,paper);
+  if (paper.fields.jti) tickets.set(paper,value);
+  return value;
+}
+let state,day,slot,visit;
+const dialog=document.querySelector('dialog');
+
+function update(next) {
+  game=next;
+  if (next.log.length===21) save(key+'.week',{log:next.log,reports:next.reports});
+  save(key,game);
   render();
   $('story').focus({preventScroll:true});
   window.scrollTo(0,0);
 }
-
-function chart() {
-  const {phase,route,power,action} = state;
-  const [day,time] = phases[phase];
-  $('day').textContent = day+'日目';
-  $('time').textContent = time;
-  $('sea').dataset.day = day;
-  $('signals').hidden = !action || power!=='light';
-  $('sea').classList.toggle('night',phase==='night'||phase==='end');
-  $('sea').classList.toggle('sailed',action ? action!=='shore' : !!route && route!=='wait');
-  const mail = route==='mail'||route==='escort';
-  const escort = route==='escort';
-  const info = {
-    mail:mail?'定期便あり。船長に袋だけを託せる。':route?'定期便は未合意。三日目の二袋目も桟橋で待っている。':'ゲンが今日の便で預かれる。乗船の許可は含まない。',
-    escort:escort?'同行協定あり。配達員資格と毎回の当番照合が必要。':route==='wait'?'旅客協定は停止中。局員の立会いは七日目の放送後だけ。':'旅客協定は停止中。配達員資格だけでは乗船できない。'
-  };
-  if (phase==='temporary') info.escort='今夜の臨時乗船には引受が必要。A1 の券は使えない。';
-  if (action && route==='wait') {
-    if (action!=='shore') info.mail='二袋とも到着。明日の定期便は未合意。';
-    info.escort=routes.wait[2];
-  }
-  // The same actions remain accessible from the desk on narrow screens.
-  const shortcuts = $('crossings');
-  shortcuts.replaceChildren();
-  for (const choice of document.querySelectorAll('#work [data-path]')) {
-    if (!selected || choice.dataset.path!==selected) continue;
-    const link = document.createElement('button');
-    link.textContent = choice.textContent;
-    link.onclick = () => choice.click();
-    shortcuts.append(link);
-  }
-  for (const button of document.querySelectorAll('[data-track]')) {
-    const id = button.dataset.track;
-    const active = id==='mail'?mail:escort;
-    button.textContent = (id==='mail'?'郵袋':'旅客')+'　'+(active?'協定あり':id==='mail'?'未合意':'停止中');
-    button.setAttribute('aria-pressed',String(selected===id));
-    button.onclick = () => { selected=selected===id?null:id; chart(); };
-    $(id).classList.toggle('live',active);
-    $(id).classList.toggle('selected',selected===id);
-  }
-  $('route').textContent = selected ? (selected==='mail'?'郵袋便　':'旅客便　')+info[selected] :
-    [route?routes[route][0]:'航路を選ぶと、運べるものと条件を確認できます',power && (power==='light'?'灯台に給電中':'発券所に給電中')].filter(Boolean).join('　／　');
-}
-
 function scene(title,person,line,text) {
-  const [id,name] = {
-    mio:['mio','配達員 ミオ'],kai:['kai','行商人 カイ'],ren:['ren','機関士 レン'],
-    gen:['gen','船長 ゲン'],night:['mio','灯台の無線'],note:['noa','通信士 ノア']
-  }[person];
-  $('story').innerHTML = `<h2>${title}</h2><div class="talk"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="./crew.svg#${id}"/></svg><div><b>${name}</b><div>${line}</div></div></div><p>${text}</p>`;
+  $('story').innerHTML=`<h2>${title}</h2><div class="talk"><svg aria-hidden="true" viewBox="0 0 32 32"><use href="./crew.svg#${person}"/></svg><div><b>${people[person]}</b><div>${line}</div></div></div><p>${text}</p>`;
 }
-
-function panel(title,body='') {
-  $('work').innerHTML = '<h3>'+title+'</h3><p>'+body+'</p>';
+function panel(title,text='') {
+  $('work').innerHTML='<h3>'+title+'</h3><p>'+text+'</p>';
 }
 function button(label,fn) {
   const el=document.createElement('button');
@@ -96,155 +61,241 @@ function button(label,fn) {
   $('work').append(el);
   return el;
 }
-function pick(options,fn) {
-  for (const value of options) {
-    const option = button(choices[value],()=>fn(value));
-    if (['mail','sack'].includes(value)) option.dataset.path='mail';
-    if (['escort','together','late','renew','ask'].includes(value)) option.dataset.path='escort';
+function chart() {
+  const finished=game.log.length===42;
+  const status=tracks(state,day,finished);
+  $('day').textContent=day+'日目';
+  $('time').textContent=finished?'勤務終了':game.night?'夜':times[slot]+'　'+(slot+1)+'/3';
+  $('sea').dataset.day=day;
+  $('sea').dataset.slot=slot;
+  $('sea').classList.toggle('night',!!game.night || finished);
+  $('signals').hidden=!(day===7 && game.night && state.power==='light');
+  $('sea').classList.toggle('sailed',!!game.log.length && !['deny','wait','shore','stop','close'].includes(game.log.at(-1)));
+  const info = finished ? [ports[tomorrow(state).port][1],ports[tomorrow(state).port][1]] :
+    state.trust==='close'?['認定に頼る運航を停止。再開には新しい合意が必要。','全便待機。個人の資格証だけでは再開できない。']:
+    state.trust==='pair'?['冷蔵便も両岸の受領確認で運ぶ。','立会いの記録を両港で確かめる。']:
+    day<3?['郵袋は船長に託せる。','灯ノ浦の乗船許可証で旅客を受け付ける。']:
+    day<5?['今日の船長に袋だけ託せる。定期便の合意はまだない。','旅客協定は停止。引受は個別の便に限られる。']:
+    [state.route==='wait'?'定期便は未合意。': '郵袋だけでも定期便で送れる。',routes[state.route][2]];
+  $('crossings').replaceChildren();
+  for (const choice of document.querySelectorAll('#work [data-path]')) {
+    if (choice.dataset.path!==selected) continue;
+    const link=document.createElement('button');
+    link.textContent=choice.textContent;
+    link.onclick=()=>choice.click();
+    $('crossings').append(link);
+  }
+  document.querySelectorAll('[data-track]').forEach((el,i)=>{
+    const id=el.dataset.track;
+    el.textContent=(i?'旅客':'郵袋')+'　'+status[i];
+    el.setAttribute('aria-pressed',String(selected===id));
+    el.onclick=()=>{selected=selected===id?null:id;chart();};
+    $(id).classList.toggle('live',!['未合意','停止','個別受付','個別確認','待機'].includes(status[i]));
+    $(id).classList.toggle('selected',selected===id);
+  });
+  $('route').textContent=selected?info[selected==='mail'?0:1]:
+    finished?'十四日間の航海を終えた':days[day-1]+'　／　'+(day<5?'航路を選んで条件を確認':state.trust?{cold:'冷蔵便を停止',pair:'両岸で確認',close:'全便停止'}[state.trust]:routes[state.route][0]);
+  $('progress').value=game.log.length;
+}
+function decide() {
+  const current=generation;
+  if (visit.id==='action' && visit.options.blank) {
+    $('story').insertAdjacentHTML('beforeend','<blockquote>臨時乗船にはあなたの引受が必要だ。当番表を待つと父の第一声は船の上で聞く。省けば、未確認の記録が残る。</blockquote>');
+  }
+  for (const [id,label] of Object.entries(visit.options)) {
+    const el=button(label,()=>{
+      if (current!==generation) return;
+      const log=[...game.log,id];
+      update({log,reports:[...game.reports,reports.join(' ／ ')],night:log.length%3===0});
+    });
+    if (['mail','sack','send','cargo'].includes(id)) el.dataset.path='mail';
+    if (['escort','together','late','renew','signed','blank','pass'].includes(id)) el.dataset.path='escort';
   }
   chart();
 }
-
-// Keep only story decisions. A reload issues a new local sample for unfinished checks.
-function inspect(kid,sub,done) {
-  const current = generation;
-  panel(ledger[kid][1],'券面の文字を読むだけでは、署名はまだ確かめられません。');
+function summary(paper) {
+  const {kid,sub,fields,type}=paper;
+  const parts=[ledger[kid][0],kid,sub];
+  if (fields.exp) parts.push('期限 '+new Date(fields.exp*1000).toISOString().slice(11,16));
+  if (fields.nbf) parts.push('開始 '+new Date(fields.nbf*1000).toISOString().slice(11,16));
+  if (fields.aud) parts.push(Array.isArray(fields.aud)?'貨物・旅客':'貨物');
+  if (type==='coupon') parts.push('売店用');
+  if (fields.instruction) parts.push(fields.instruction);
+  if (fields.jti) parts.push(fields.jti);
+  return parts.join(' ／ ');
+}
+function inspect(index) {
+  const current=generation;
+  const paper=visit.papers[index];
+  const {kid,holder,type}=paper;
+  const title=type==='coupon'?'提示された券':type==='update'?'鍵更新通知':ledger[kid][1];
+  const next=()=>index+1<visit.papers.length?button('もう一通を開く',()=>inspect(index+1)):decide();
+  function failure() {
+    if (current!==generation) return;
+    panel('署名機が動きません','Web Crypto が使える HTTPS または localhost で開いてください。');
+    button('もう一度試す',render);
+  }
+  panel(title,day===1?'デコードで券面を読めます。署名は別に確認してください。':'発行元と鍵番号を読み取ります。');
+  if (index>0) {
+    const prev=document.createElement('blockquote');
+    prev.textContent=reports[index-1];
+    $('story').append(prev);
+  }
   button('JWT をデコードする',async event=>{
     event.target.disabled=true;
     try {
-      const token=await issue(kid,sub);
-      if (generation!==current) return;
+      const token=await ticket(paper);
+      if (current!==generation) return;
+      panel(title,summary(paper));
       const [head,body]=read(token);
-      const day=phases[state.phase][0];
-      panel(ledger[kid][1],ledger[kid][0]+'　／　鍵番号 '+head.kid+'　／　'+sub);
-      $('work').insertAdjacentHTML('beforeend',`<details><summary>JWT と読み取った内容</summary><code>${token}\n${JSON.stringify(head,null,2)}\n${JSON.stringify(body,null,2)}</code></details>
-        <label>公開鍵台帳<select id="keys"><option value="">照合する鍵を選ぶ</option></select></label><p id="status" role="status">デコード済み。署名は未確認です。</p>`);
+      $('work').insertAdjacentHTML('beforeend',`<details><summary>JWT と読み取った内容</summary><code></code></details>
+        <label>公開鍵台帳<select id="keys"><option value="">照合する鍵を選ぶ</option></select></label><p id="status" role="status">署名は未確認です。</p>`);
+      $('work').querySelector('code').textContent=token+'\n'+JSON.stringify(head,null,2)+'\n'+JSON.stringify(body,null,2);
       const keys=$('keys');
-      for (const id of day===3?['A1','N1']:day===8?['S1','A2','D1']:['A2','N1','A1']) {
-        keys.add(new Option(ledger[id][0]+' / '+id+(day>=5 && id==='A1'?'（停止）':''),id));
-      }
+      const ids=day<5?['A1','N1']:day<8?['A2','N1','A1']:['A2','N1','A1','S1','D1'];
+      if (day>=12) ids.push('F1');
+      if (day>=13) ids.push('G1');
+      for (const id of ids) keys.add(new Option(ledger[id][0]+' / '+id+(day>=5 && id==='A1'?'（停止）':''),id));
       const verify=button('署名を検証する',async ()=>{
-        const selectedKey=keys.value;
         verify.disabled=keys.disabled=true;
         try {
-          const ok=await check(token,selectedKey);
+          const ok=await check(token,keys.value);
           if (generation!==current) return;
-          if (ok) {
-            verify.remove();
-            $('status').textContent=selectedKey+'　署名は一致。'+(kid==='A1'?'鍵が漏えいしたため、この券は乗船の根拠にできません。':kid==='N1'?'配達員資格を示します。乗船には別の根拠が必要です。':'現地で薬を受け取った事実までは確かめられません。');
-            done();
-          } else {
-            $('status').textContent=selectedKey!==kid?'鍵が違います。発行元と鍵番号を見直してください。':'署名を確認できません。';
+          if (keys.value!==kid) {
+            $('status').textContent='鍵が違います。発行元と鍵番号を見直してください。';
             keys.disabled=verify.disabled=false;
+            return;
           }
-        } catch { if (generation===current) unavailable(); }
+          verify.remove();
+          $('status').textContent=kid+'　'+(ok?'署名一致。':'')+assessment(token,ok,day,[9,12,17][slot]);
+          reports[index]=summary(paper)+'　'+$('status').textContent;
+          if (visit.id==='inquiry') $('status').textContent+=' 窓の外でミオが手を振っている。手には昨日届いたはずの薬箱がある。';
+          if (!holder || !ok) return next();
+          const challenge=button('今回だけの合言葉で確かめる',async ()=>{
+            challenge.disabled=true;
+            try {
+              const fresh=await respond(token,holder,paper.replay);
+              if (generation!==current) return;
+              challenge.remove();
+              $('status').textContent+=fresh?' 今回の応答に成功。端末の鍵が使われた。':' 今回の応答には不一致。以前の返事は使えない。';
+              reports[index]=summary(paper)+'　'+$('status').textContent;
+              next();
+            } catch {failure();}
+          });
+        } catch {failure();}
       });
       verify.disabled=true;
       keys.onchange=()=>{verify.disabled=!keys.value;};
-    } catch { if (generation===current) unavailable(); }
+    } catch {failure();}
   });
 }
-function unavailable() {
-  panel('署名機が動きません','Web Crypto が使える HTTPS または localhost で開いてください。');
-  button('もう一度試す',render);
-}
 
+function finale() {
+  const {port,letters}=tomorrow(state);
+  const [title,text]=ports[port];
+  if (!book.includes(port)) {
+    book.push(port);
+    save(albumKey,book);
+  }
+  scene(title,'noa','「明日の当番が来たよ。あなたの席から、同じ灯りを見てる」',text);
+  for (const [name,letter] of letters) {
+    $('story').insertAdjacentHTML('beforeend','<blockquote><b>'+name+'</b><br>'+letter+'</blockquote>');
+  }
+  if (state.boat==='keep' && !game.sail) {
+    panel('時刻表にない船','桟橋の奥に迎えの船がいる。端末は名前を聞かない。あなたの手には、四日目の紙片がある。');
+    button('紙片を提示して乗る',()=>update({...game,sail:'board'}));
+    button('岸に残る',()=>update({...game,sail:'stay'}));
+    return;
+  }
+  if (game.sail==='board') {
+    panel('地図にない島','端末に「この船への乗船可」と灯った。あなたの名前は最後まで聞かれなかった。夜明け、迎えてくれたのはミオだった。「今度は私があなたを通す番ね」');
+  } else {
+    panel('次の当番へ',state.boat==='copy'?'ゲンが写しを次の船へ持っていく。':'あなたは机に日誌を置いた。次の人が最初に開いたのは、三日目の頁だった。');
+  }
+  $('work').insertAdjacentHTML('beforeend','<p>今日、あなたはその人を通しました。さて、明日も通れるようになりましたか？</p>');
+  button('航海日誌を開く　港の結末 '+book.length+' / 6',journal);
+  button('八日目から別の道を試す',secondWeek);
+  button('初日から遊ぶ',restart);
+}
 function render() {
   generation++;
-  $('work').replaceChildren();
+  reports=[];
   selected=null;
+  state=replay(game.log);
+  const count=game.log.length;
+  const index=game.night?count-1:count;
+  day=Math.min(14,Math.floor(index/3)+1);
+  slot=index%3;
+  visit=itinerary(state)[index];
+  $('work').replaceChildren();
   chart();
-  const {phase,route,power,action}=state;
-  switch (phase) {
-    case 'start':
-      scene('二袋目の手紙','mio','「灯送りの夜に父が手紙を読むの、今年で最後なの。今度は私も、隣で読みたいんだ」','祭りまで四日。凪島との旅客協定が今朝止まった。ミオが差し出したのは配達員資格証だ。灯ノ浦の乗船許可証はまだない。');
-      inspect('N1','ミオ',()=>{
-        $('story').insertAdjacentHTML('beforeend','<blockquote>ゲン「当番表にミオの名はある。あんたが引き受けるなら、この便だけは乗せられるぞ」</blockquote>');
-        panel('朝便の判断','N1 の署名は一致。凪島が配達員と認めたことを示します。乗船の許可は別です。海図からも航路を選べます。');
-        pick(['mail','escort','wait'],route=>go('letter',{route}));
-        $('story').scrollIntoView({block:'nearest'});
-      });
-      break;
-    case 'letter':
-      scene('波の音の続き','ren','「灯ノ浦の古い鍵が漏れた。発券所に行列ができてる。予備電源は一台だ。どこに運ぶ？」','乗船許可証の鍵は A1 から A2 に更新された。凪島の配達員資格証には影響がない。');
-      panel(routes[route][0],{
-        mail:'父からの受領書に細い字が添えてある。「二袋目、受け取ったよ。録音の続きは、また今度」',
-        escort:'父から練習の録音が届いた。ミオが一行読むたびに、小さく「うん」と声が入る。',
-        wait:'桟橋のミオは、毎朝、袋のそばで手紙を音読している。'
-      }[route]+'<br><br>'+routes[route][1]);
-      button('昼の窓口へ',()=>go('power'));
-      break;
-    case 'power':
-      scene('一台の予備電源','kai','「店を閉めて、券を取り直しに来たんだ。今日の船を逃すと、明日の仕入れができない」','発券所なら今から新券を出せる。灯台なら、港の船だけでなく七島に放送が届く。');
-      $('story').insertAdjacentHTML('beforeend','<blockquote>沖の島から<br>「今年もお父さんの声を聞かせてください。母はもう、船に乗れる体ではありません」</blockquote>');
-      inspect('A1','カイ',()=>pick(['office','light'],power=>go('last',{power})));
-      break;
-    case 'last':
-    case 'decide':
-      scene('交代のしるし','mio','「父がここに丸をつけたの。私にマイクを渡すところ。……昨日より丸が大きい」','三日目の夕方、凪島にある灯ノ浦の出張所で発行された祭り用の乗船許可証だ。'+(power==='office'?'カイが発券所の列を整理してくれた。':'発券所は閉まったまま。'));
-      if (phase==='last') {
-        inspect('A1','ミオ',()=>button('別の乗船方法を調べる',()=>go('decide')));
-        break;
-      }
-      panel('最終便の判断',{
-        mail:'ゲン「三日目に預かった袋、ちゃんと届いただろう。あれで定期便が決まったんだ。袋なら今日も運べるぞ」',
-        escort:'ゲン「両港の同行協定がある。資格証と今日の当番表を確認すれば、乗せられる」',
-        wait:'ゲン「局員が来るのは放送の後だ。二袋とも待たせるか？」'
-      }[route]);
-      pick(finalOptions(route,power),value=>value==='ask'?go('temporary'):go('night',{action:value}));
-      break;
-    case 'temporary':
-      scene('船長の控え','gen','「俺が局から直接預かった当番表がある。ミオの資格証と照らす間、少し待てるか？」','凪島の資格証は確認済み。今日の担当かはまだ不明だ。名簿を待てば、父の第一声は船の上で聞くことになる。');
-      panel('臨時乗船　今夜限り','古い券は使わない。あなたの名と、当番を確認したかどうかが記録に残る。');
-      pick(['signed','blank','back'],value=>value==='back'?go('decide'):go('night',{action:value}));
-      break;
-    case 'night': {
-      const e=ending(route,power,action);
-      scene(e.title,'night',e.line,e.text+' '+e.reach);
-      panel('次の当番へ',e.record+'<br>'+e.handover+'<br><br>机に、一通の封筒が届いた。');
-      button('今夜はここまでにする',()=>go('end'));
-      button('封筒を開ける',()=>go('dawn'));
-      break;
+  if (count===42) return finale();
+  if (game.night) {
+    if (day===7) {
+      const e=festival(state);
+      scene(e.title,'mio',e.line,e.text+' '+e.reach);
+      panel('次の当番へ',e.record+'<br>'+e.handover+'<br><br>机に一通の封筒が届いた。');
+      button('封筒を開ける　八日目へ',()=>update({...game,night:false}));
+    } else {
+      scene(days[day-1],visit.person,'「'+visit.line+'」',sunset(day,state));
+      panel('今夜の航海日誌',itinerary(state).slice(count-3,count).map(v=>people[v.person]+'　'+v.options[state[v.id]]).join('<br>'));
+      button('翌朝へ　'+days[day],()=>update({...game,night:false}));
     }
-    case 'end':
-      scene('消灯','note','「おやすみなさい。また明日」','封筒は引き継ぎのノートの隣に置いた。波の音だけが残った。');
-      panel('試遊終了','航海日誌から、あなたの判断を振り返れます。');
-      button('封筒を開ける',()=>go('dawn'));
-      button('最初から遊ぶ',restart);
-      break;
-    case 'dawn':
-    case 'receipt':
-      scene('凪島からの一通','note','「昨日、うちの薬が届いたでしょう。だから今日、あの人が病院へ行ったことも、あなたの港で分かるんですか」','封筒の底に、もう一枚。薬の受領記録だ。');
-      if (phase==='dawn') inspect('D1','診療所・薬箱受領済み',()=>button('窓の外を見る',()=>go('receipt')));
-      else {
-        panel('署名は一致した。','窓の外でミオが手を振っている。手には、昨日届いたはずの薬箱がある。<br><br>灯台の信頼海図　試遊終了');
-        button('航海日誌を読む',journal);
-        button('最初から遊ぶ',restart);
-      }
+    return;
+  }
+  scene(visit.title,visit.person,'「'+visit.line+'」',visit.text);
+  if (visit.papers.length) inspect(0);
+  else {
+    panel(visit.id==='action'?'最終便の判断':'あなたの判断');
+    if (visit.id==='slip') {
+      const inspectSlip=button('紙片を JWT として読む',()=>{
+        inspectSlip.remove();
+        $('work').querySelector('p').textContent='この港の署名付き JWT の形式ではありません。船で使えるかは不明です。';
+        decide();
+      });
+      return;
+    }
+    decide();
   }
 }
+
 function journal() {
-  const {route,power,action,phase}=state;
-  $('log').innerHTML='<h3>灯台の信頼海図　試遊版</h3><p>三・五・七日目と八日目の導入を遊べます。海図の線は協定を、船は運航を示します。進行はこのブラウザに保存されます。</p>';
+  $('log').innerHTML='<p>航路を選ぶと協定の範囲が分かります。記録はこのブラウザで自動保存されます。日誌は鑑定士個人の回想で、提出できる港の控えとは別です。</p>';
   function entry(title,text) {
-    $('log').insertAdjacentHTML('beforeend','<h3>'+title+'</h3><p>'+text+'</p>');
+    const h=document.createElement('h3'), p=document.createElement('p');
+    h.textContent=title;
+    p.textContent=text;
+    $('log').append(h,p);
   }
-  if (route) entry('三日目　'+choices[route],'凪島郵便局 N1　配達員資格証の署名が一致。');
-  if (route) entry('五日目　'+routes[route][0],routes[route][1]);
-  if (power) entry('予備電源　'+choices[power],'発券所 A1　署名は一致。漏えいのため旧券は不採用。');
-  if (action) {
-    const e=ending(route,power,action);
-    entry('七日目　'+e.title,'発券所 A1　署名一致・旧券不採用。'+e.record+'<br>'+e.handover);
+  if (book.length) {
+    for (const id of book) entry(...ports[id]);
   }
-  if (phase==='receipt') entry('八日目','配達局 D1　署名は一致。配達の事実は未確認。');
-  document.querySelector('dialog').showModal();
+  const entries=itinerary(state);
+  for (let i=game.log.length-1;i>=0;i--) {
+    const v=entries[i];
+    const evidence=game.reports[i];
+    entry((Math.floor(i/3)+1)+'日目 '+times[i%3]+'　'+people[v.person],
+      (evidence?evidence+'　':'')+v.options[game.log[i]]);
+  }
+  $('week').hidden=!book.length;
+  dialog.showModal();
+  dialog.scrollTop=0;
 }
 function restart() {
-  if (!confirm('海図の試遊だけを最初からやり直しますか？')) return;
-  document.querySelector('dialog').close();
-  state={};
-  go('start');
+  if (!confirm('海図版の現在の進行を初日に戻しますか？　見つけた港の結末は残ります。')) return;
+  dialog.close();
+  update({log:[],reports:[]});
+}
+function secondWeek() {
+  const week=load(key+'.week');
+  if (week?.log?.length!==21 || !Array.isArray(week.reports) || week.reports.length!==21 ||
+      week.reports.some(r=>typeof r!=='string')) return;
+  try { replay(week.log); } catch {return;}
+  if (!confirm('直近に終えた七日間を引き継ぎ、八日目から始め直しますか？')) return;
+  dialog.close();
+  update({log:week.log,reports:week.reports});
 }
 $('reset').onclick=restart;
+$('week').onclick=secondWeek;
 $('journal').onclick=journal;
 render();
