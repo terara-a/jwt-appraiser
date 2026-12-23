@@ -96,3 +96,36 @@ progress::-moz-progress-bar{background:var(--gold)}
 #sea:not(.night)[data-slot="1"]{background-color:#5b98c5;background-blend-mode:soft-light}
 #sea.night:before{opacity:.54}
 #sea.night #signals{top:41%}
+#goal{font-size:14px;letter-spacing:.04em;color:var(--gold);margin:0 0 10px}
+#island,#detour,.relay #mail{display:none}
+.relay #island{display:block;position:absolute;top:70%;left:66%;translate:-50% -50%;font-size:13px;font-weight:bold;color:#102d43;background:#f8d59b;border-radius:40% 50%;border-bottom:4px solid #bc8456;padding:3px 10px}
+#sea.relay #detour{display:block;stroke:var(--gold);stroke-dasharray:6 3}
+#sea.draft>svg>path{stroke:var(--gold);stroke-dasharray:5 6}
+#assist{border-block:1px solid var(--line);padding-block:10px}
+#assist summary{color:var(--gold)}
+#assist label{display:block;padding:5px;cursor:pointer}
+#assist input{margin-right:10px;accent-color:#e2bb76}
+.board{margin:14px 0;padding:12px;background:#efe4c8;border:1px solid #d1bd97;border-radius:6px}
+.board h3{font-size:14px}
+.board div{display:flex;flex-wrap:wrap;gap:5px}
+#work .board button,#work .plans button{background:#fff9eb;color:var(--ink);font-size:14px;border:1px solid #b7986e;padding:9px}
+#work .board button{flex:auto;width:auto;text-align:center}
+#work .board button:after,#work .plans button:after{content:none}
+#work .board button[aria-pressed=true],#work .plans button[aria-pressed=true],#work .discovery{background:#116459;color:white;border-color:#116459}
+#work .plans button[aria-pressed=true]:after{content:' ✓';color:white}
+#work .board p{margin-bottom:0}
+#work .plans+p{padding:10px;background:#f2e3bf}
+#work button:disabled{cursor:default}
+@media(max-width:550px){
+ #goal{font-size:12px}
+ .relay #island{font-size:11px;padding:2px 6px;left:71%}
+}
+#work .board button[aria-pressed=true]:before{content:'✓ '}
+.board label{font-weight:600;font-size:14px;display:block}
+.board select{font-size:14px;white-space:normal;padding:8px;max-width:100%}
+#work .samples p{border-top:1px solid #cdbc9b;padding-top:6px}
+#goal{line-height:1.55}
+#trial{background:#173e52;text-align:center;padding:7px}
+#trial a{color:var(--gold)}
+#exercises button{margin:4px;padding:6px}
+#exercises a{display:block;margin:6px 0;color:var(--gold)} #exercises{margin:10px 0}
