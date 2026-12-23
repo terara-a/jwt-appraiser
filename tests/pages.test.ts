@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {appendFile, cp, readdir, mkdtemp, readFile, rm, access} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {buildPages} from '../scripts/build-pages.ts';
+import {buildPages,buildChart} from '../scripts/build-pages.ts';
 
 test('Pages serves all game assets and the share card under /jwt-appraiser/', async t => {
   const root = await mkdtemp(join(tmpdir(), 'jwt-appraiser-'));
@@ -80,7 +80,7 @@ test('3D demo ships independently and demo edits preserve every main file', asyn
   await buildPages(after, source);
   const updated = await readFile(join(after, '3d', 'index.html'), 'utf8');
   assert.ok(!updated.includes('?v=' + version));
-  const main = (await readdir(before)).filter(name => name !== '3d');
+  const main = (await readdir(before)).filter(name => name !== '3d' && name !== 'chart');
   assert.deepEqual(main.sort(), (await readdir('site')).concat('og.png').sort());
   for (const file of main) {
     assert.deepEqual(await readFile(join(before, file)), await readFile(join(after, file)), file);
@@ -121,4 +121,44 @@ test('3D ledger revises trust independently of the signature result', async t =>
   assert.equal((await verify(token,'akari/A2',5)).checked, false);
   assert.equal((await verify(token,'akari/A1',5)).valid, true);
   assert.equal(judge(pass).field, 'kid');
+});
+
+test('chart has a portable module graph and an independent cache version', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'jwt-chart-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const before = join(dir,'before');
+  const after = join(dir,'after');
+  const source = join(dir,'source');
+  await cp('chart',source,{recursive:true});
+  await buildPages(before);
+  const chart = join(before,'chart');
+  const html = await readFile(join(chart,'index.html'),'utf8');
+  const version = html.match(/play\.js\?v=([a-f0-9]{16})/)?.[1];
+  assert.ok(version);
+  assert.ok(html.includes('chart.css?v='+version));
+  assert.doesNotMatch(html,/\.\.\//);
+  const graph = await checkGraph(chart,'play.js',version);
+  assert.deepEqual([...graph].sort(),['play.js','proof.js','story.js']);
+  for (const f of ['crew.svg','coast.svg']) await access(join(chart,f));
+  await appendFile(join(source,'story.js'),'\n// story change');
+  await buildPages(after,'demo',source);
+  assert.ok(!(await readFile(join(after,'chart','index.html'),'utf8')).includes(version));
+  const files = await readdir(before,{recursive:true,withFileTypes:true});
+  for (const entry of files) {
+    if (!entry.isFile() || entry.parentPath===chart) continue;
+    const file = join(entry.parentPath,entry.name);
+    assert.deepEqual(await readFile(file),await readFile(join(after,file.slice(before.length))),file);
+  }
+});
+
+test('standalone chart at the root ships the same files as the nested version', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'jwt-standalone-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const root = join(dir,'root');
+  const pages = join(dir,'pages');
+  await buildChart(root);
+  await buildPages(pages);
+  for (const file of await readdir(root)) {
+    assert.deepEqual(await readFile(join(root,file)),await readFile(join(pages,'chart',file)));
+  }
 });
