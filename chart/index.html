@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>JWT鑑定士 ─ 灯ノ浦の十四日間 ｜ 灯台の信頼海図</title>
+<link rel="icon" href="./sign.svg">
+<link rel="stylesheet" href="./chart.css">
+<script type="module" src="./play.js"></script>
+</head>
+<body>
+<header><h1>JWT鑑定士 <span>灯ノ浦の十四日間</span></h1><button id="journal">航海日誌</button></header>
+<main>
+<section id="sea" aria-label="灯台の信頼海図">
+  <div class="day"><b id="day"></b> <span id="time"></span></div>
+  <div class="caption">灯台の信頼海図</div>
+  <svg viewBox="0 0 960 300" preserveAspectRatio="none" aria-hidden="true">
+    <path id="mail" d="M160 170 Q480 137 804 170"/>
+    <path id="escort" d="M160 170 Q480 347 804 170"/>
+    <g id="boat"><path fill="#f8ab64" d="M-24 0h50l-9 9h-33z"/><path fill="#fff0c4" d="M-15-3v-10h22v10h-5v-6h-5v6zm5-12v-7h6v7z"/><path fill="#283653" d="M-24 9h42v3h-42z"/></g>
+  </svg>
+  <div id="signals" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <span class="port left">凪島</span><span class="port right">灯ノ浦</span>
+  <button data-track="mail">郵袋</button><button data-track="escort">旅客</button>
+</section>
+<div id="route" aria-live="polite"></div>
+<div id="crossings"></div>
+<div id="desk">
+  <article id="story" tabindex="-1"></article>
+  <section id="work" aria-label="鑑定と判断"></section>
+</div>
+<p id="storage" role="status"></p>
+</main>
+<dialog><form method="dialog"><button>閉じる</button></form><h2>航海日誌</h2><div id="log"></div>
+<button id="reset">最初からやり直す</button></dialog>
+</body>
+</html>
