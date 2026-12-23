@@ -24,6 +24,7 @@ async function versionAssets(target: string) {
 export async function buildChart(target: string, source = 'chart') {
   await cp(source, target, {recursive:true});
   await cp('site/crew.svg', join(target, 'crew.svg'));
+  await cp('site/sign.svg', join(target, 'sign.svg'));
   await versionAssets(target);
 }
 
