@@ -52,7 +52,8 @@ test('a comparison is order independent and one receipt supports two different l
   assert.equal(finding(file,[0,1])?.choice,'manifest');
   assert.equal(finding(file,[0,2])?.choice,'trace');
   assert.equal(finding(file,[1,2]),undefined);
-  assert.ok(tomorrow(play({inquiry:'manifest'}).state).letters.some(([t])=>t==='欠航の日の船長'));
+  assert.ok(!tomorrow(play({inquiry:'manifest',medicine:'wait'}).state).letters.some(([t])=>t==='欠航の日の船長'));
+  assert.ok(tomorrow(play({inquiry:'manifest',medicine:'staff'}).state).letters.some(([t])=>t==='欠航の日の船長'));
   assert.notEqual(investigation('repeat',{theft:'deny'}).clue,investigation('repeat',{theft:'use'}).clue);
 });
 

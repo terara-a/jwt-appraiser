@@ -1,4 +1,6 @@
-import {agreement,canAssist,investigation,finding,objective,preview} from './desk.js';
+import {normalize,theories,inquiryClock,operations,deliveryNote,aftermath,disclosure} from './operations.js';
+import {editor,questions,incident,responses} from './panels.js';
+import {agreement,canAssist,investigation,finding,wish,role,preview} from './desk.js';
 import {ledger,issue,read,check,assessment,respond} from './proof.js';
 import {routes} from './story.js';
 import {days,times,people,itinerary,festival,tomorrow,ports,replay,tracks,sunset} from './voyage.js';
@@ -6,11 +8,26 @@ import {days,times,people,itinerary,festival,tomorrow,ports,replay,tracks,sunset
 const $ = id => document.getElementById(id);
 const key='jwt-appraiser.chart.v2';
 const albumKey=key+'.album';
+const exercises={3:'航路をひらく',6:'規則を組む',8:'薬箱を調べる',12:'影響を調べる'};
+const requested=Number(new URLSearchParams(location.search).get('day'));
+const trial=Object.hasOwn(exercises,requested)?requested:0;
+function sample(day) {
+  const log=[];
+  const plan={route:'escort',witness:'brief',logs:'short'};
+  const end=day===6?18:(day-1)*3;
+  for (let i=0;i<end;i++) {
+    const v=itinerary(replay(log))[i];
+    log.push(plan[v.id]??Object.keys(v.options)[0]);
+  }
+  return {log,reports:log.map(()=>''),night:day===6,ops:{running:day===12}};
+}
 function save(name,value) {
+  if (trial) return;
   try {localStorage.setItem(name,JSON.stringify(value));}
   catch {$('storage').textContent='保存できません。この画面のまま続けてください。';}
 }
 function load(name) {
+  if (trial) return null;
   try {return JSON.parse(localStorage.getItem(name));} catch {return null;}
 }
 function restore() {
@@ -26,7 +43,9 @@ function restore() {
 }
 const album=load(albumKey);
 let book=Array.isArray(album)?album.filter(item=>typeof item==='string' && Object.hasOwn(ports,item)):[];
-let game=restore()??{log:[],reports:[]};
+let game=trial?sample(trial):restore()??{log:[],reports:[]};
+let ops=normalize(game.ops);
+function remember() { save(key,{...game,ops}); }
 const preferences=key+'.manual';
 const stored=load(preferences);
 const manual=Array.isArray(stored)?stored.filter(id=>Object.hasOwn(ledger,id)):[];
@@ -68,8 +87,8 @@ let state,day,slot,visit;
 const dialog=document.querySelector('dialog');
 
 function update(next) {
-  game=next;
-  if (next.log.length===21) save(key+'.week',{log:next.log,reports:next.reports,known:next.known});
+  game={...next,ops};
+  if (next.log.length===21) save(key+'.week',{log:next.log,reports:next.reports,known:next.known,ops});
   save(key,game);
   render();
   $('story').focus({preventScroll:true});
@@ -95,7 +114,7 @@ function chart() {
   const relay= draft ? ['bridge','relay'].includes(plan) : !finished && (state.trust==='bridge'||(state.witness==='relay' && day>=5 && !['close','pair'].includes(state.trust)));
   $('sea').classList.toggle('relay',relay);
   $('sea').classList.toggle('draft',!!draft);
-  $('goal').textContent=finished?'翌朝の港':objective(state,day).join('　·　');
+  $('goal').textContent=finished?'一人を通すのは、あなたの判断。明日も誰かが渡れるようにするのは、あなたの設計。':role(day)+'　／　'+wish(day,slot);
   $('day').textContent=day+'日目';
   $('time').textContent=finished?'勤務終了':game.night?'夜':times[slot]+'　'+(slot+1)+'/3';
   $('sea').dataset.day=day;
@@ -219,10 +238,17 @@ function decide() {
   const current=generation;
   function choose(id) {
     if (current!==generation) return;
+    if (visit.id==='inquiry') reports.push('見立て「'+theories[ops.theory]+'」　照会 '+ops.calls.length+' 件');
+    if (visit.id==='trust' && ops.running) {
+      ops.response??='pause';
+      reports.push('別桟橋　'+responses[ops.response]);
+    }
     const log=[...game.log,id];
     update({log,known:[...new Set([...known,...learned])],reports:[...game.reports,reports.join(' ／ ')],night:log.length%3===0});
   }
+  if (visit.id==='trust') incident($('story'),state,ops,remember);
   if (['witness','trust'].includes(visit.id)) return propose(choose);
+  if (visit.id==='inquiry') questions($('story'),ops,remember);
   if (visit.id==='action' && visit.options.blank) {
     $('story').insertAdjacentHTML('beforeend','<blockquote>臨時乗船にはあなたの引受が必要だ。当番表を待つと父の第一声は船の上で聞く。省けば、未確認の記録が残る。</blockquote>');
   }
@@ -335,6 +361,9 @@ function inspect(index) {
 function finale() {
   const {port,letters}=tomorrow(state);
   const [title,text]=ports[port];
+  if (ops.response) letters.push(['別桟橋の翌朝',aftermath(state,ops)]);
+  if (ops.calls.length || ops.theory!=='unknown')
+    letters.push(['ユイの取材帳','あの朝の見立ては「'+theories[ops.theory]+'」。記録の書き換えは分かった。誰が何のためにしたのかは、まだ紙面に書けない。']);
   if (!book.includes(port)) {
     book.push(port);
     save(albumKey,book);
@@ -376,24 +405,57 @@ function render() {
   chart();
   if (count===42) return finale();
   if (game.night) {
+    if (trial && day===trial && day!==6) {
+      const note=day===8?deliveryNote(state,ops):day===12?aftermath(state,ops):preview('witness',state.witness,state)[2];
+      scene(exercises[trial],'noa','「この先を、次の当番はどうするだろう」',note);
+      panel('この場面の終わり',sunset(day,state));
+      button('もう一度試す',()=>location.reload());
+      return;
+    }
+    if (day===6) {
+      scene('別桟橋の灯','noa','「いつもの判断、端末に教えてみない？　朝の別桟橋を任せられたら、私も放送室へ戻れるよ」',
+        sunset(day,state)+' 八日目から十一日目までの別桟橋で試せる。条件に合わない人は係に引き継ぐ。');
+      panel('条件を選び、過去の三人で試す');
+      editor($('work'),state,ops,remember);
+      function start(running) {
+        ops.running=running;
+        if (trial) {
+          panel('四便を試算した結果','この規則で自動同行になるのは '+operations(state,ops).automatic.length+' 件。ほかは窓口に回ります。');
+          button('条件を組み直す',render);
+        } else update({...game,night:false});
+      }
+      if (agreement(state)==='escort') button('別桟橋に規則を託す',()=>start(true));
+      button('窓口で一件ずつ確認する',()=>start(false));
+      return;
+    }
     if (day===7) {
       const e=festival(state);
       scene(e.title,'mio',e.line,e.text+' '+e.reach);
       panel('次の当番へ',e.record+'<br>'+e.handover+'<br><br>机に一通の封筒が届いた。');
       button('封筒を開ける　八日目へ',()=>update({...game,night:false}));
     } else {
-      scene(days[day-1],visit.person,'「'+visit.line+'」',sunset(day,state));
+      const note=day===8?deliveryNote(state,ops):day===12?aftermath(state,ops):'';
+      scene(days[day-1],visit.person,'「'+visit.line+'」',sunset(day,state)+note);
+      if (day>=8 && day<=11 && ops.running) {
+        const passed=operations(state,ops).automatic.some(item=>item.day===day);
+        $('story').insertAdjacentHTML('beforeend','<blockquote>別桟橋の朝便　'+(passed?'設定した規則で同行を許可。':'端末から窓口へ。係が個別に確認した。')+'</blockquote>');
+      }
       panel('今夜の航海日誌',itinerary(state).slice(count-3,count).map(v=>people[v.person]+'　'+v.options[state[v.id]]).join('<br>'));
       button('翌朝へ　'+days[day],()=>update({...game,night:false}));
     }
     return;
   }
   scene(visit.title,visit.person,'「'+visit.line+'」',visit.text);
-  if (visit.id==='repair') $('story').insertAdjacentHTML('beforeend','<blockquote>ノア「昨日覚えた鍵は、次から自動で照合するよ。航海日誌で切り替えられるからね」</blockquote>');
-  if (visit.id==='trust' && state.action==='together') {
-    const finding=state.logs==='names'?'実名控えがあるので、当番の一人ずつに確認を頼める。':'残したのは短期の券番号だけ。今はもう、個別に連絡できない。';
-    $('story').insertAdjacentHTML('beforeend','<blockquote>同行便の再点検　／　七日目の控え<br>'+finding+'</blockquote>');
+  if (visit.id==='share') {
+    const note=disclosure(state,ops);
+    if (note) $('story').insertAdjacentHTML('beforeend','<blockquote>'+note+'</blockquote>');
   }
+  if (visit.id==='medicine') {
+    const note=inquiryClock(ops).missed?'照会の間に予約が締め切られた。今からの発送は明朝になる。':
+      state.notice==='hold' && state.inquiry!=='manifest'?'鍵の再照会で、到着は明朝になる。':'夕方の枠は確保できた。中継や直接交渉を選ぶと到着は明朝になる。';
+    $('story').insertAdjacentHTML('beforeend','<blockquote>朝の見立て　'+theories[ops.theory]+'<br>'+note+'</blockquote>');
+  }
+  if (visit.id==='repair') $('story').insertAdjacentHTML('beforeend','<blockquote>ノア「昨日覚えた鍵は、次から自動で照合するよ。航海日誌で切り替えられるからね」</blockquote>');
   if (visit.papers.length) inspect(0);
   else {
     panel(visit.id==='action'?'最終便の判断':'あなたの判断');
@@ -417,6 +479,11 @@ function journal() {
     p.textContent=text;
     $('log').append(h,p);
   }
+  if (game.log.length>=18 && !trial) {
+    const p=document.createElement('p');
+    p.textContent='別桟橋　'+(ops.running?'同行規則　'+[ops.duty?'当番照合':'当番不問',ops.bag?'郵袋必須':'郵袋不問',ops.local?'局員立会い':'立会い不要'].join('・'):'手動審査');
+    $('log').append(p);
+  }
   if (book.length) {
     for (const id of book) entry(...ports[id]);
   }
@@ -435,6 +502,7 @@ function journal() {
 function restart() {
   if (!confirm('海図版の現在の進行を初日に戻しますか？　見つけた港の結末は残ります。')) return;
   dialog.close();
+  ops=normalize();
   update({log:[],reports:[]});
 }
 function secondWeek() {
@@ -444,7 +512,21 @@ function secondWeek() {
   try { replay(week.log); } catch {return;}
   if (!confirm('直近に終えた七日間を引き継ぎ、八日目から始め直しますか？')) return;
   dialog.close();
+  ops=normalize(week.ops);
   update({log:week.log,reports:week.reports,known:week.known});
+}
+if (trial) {
+  $('trial').hidden=false;
+  $('trial').innerHTML='場面試遊　'+exercises[trial]+'　／　仮の前歴・保存なし　<a href="./">本編に戻る</a>';
+  $('reset').hidden=true;
+}
+for (const [id,label] of Object.entries(exercises)) {
+  const link=document.createElement('a');
+  link.href='?day='+id;
+  link.target='_blank';
+  link.rel='noopener';
+  link.textContent=id+'日目　'+label;
+  $('exercises').append(link);
 }
 $('reset').onclick=restart;
 $('week').onclick=secondWeek;

@@ -18,11 +18,11 @@ export function investigation(id,s) {
     case 'inquiry':return {
       cards:[
         ['配達局の受領記録','七日目 16時　薬箱 07　診療所で受領。貨物三号便。'],
-        ['港の運航簿','七日目　貨物三号便は欠航。代船なし。郵便船は別便。'],
+        ['港の運航簿','七日目　貨物三号便は欠航。臨時便は別帳簿。'],
         ['窓の外のミオ','未開封の薬箱 07 を抱えて、こちらに手を振っている。']
       ],match:[0,2],choice:'trace',
-      clue:'届いたはずの箱がまだ港にある。箱の封印と受領記録を一緒に診療所へ送れる。',
-      alternate:{match:[0,1],choice:'manifest',clue:'欠航した船で受領したことになっている。運航簿だけでも船長に確認を頼める。'}
+      clue:'番号は同じ。返送や重複もあり得る。封印を診療所と照合できる。',
+      alternate:{match:[0,1],choice:'manifest',clue:'予定の船は欠航。別便や記入違いの可能性が残る。'}
     };
     case 'repeat':return {
       cards:[
@@ -52,6 +52,7 @@ export function finding(file,pair) {
 // decision stays in the log even if the player narrows the agreement.
 export function agreement(s) {
   if (s.witness==='relay' || s.witness==='bags') return 'mail';
+  if (s.witness==='direct') return 'escort';
   if (s.witness==='defer') return 'wait';
   return s.route;
 }
@@ -61,6 +62,7 @@ export function proposals(s) {
   if (s.route==='escort') options.bags='郵袋だけの定期便を申請する';
   if (s.route!=='wait') options.defer='定期化せず、祭りの立会いを頼む';
   if (s.route==='wait' && ['pass','wait'].includes(s.noon)) options.relay='ゲンの紹介で白波島の中継便を申請';
+  if (s.route!=='escort' && s.merchant==='cargo') options.direct='荷受けの実績で両港に同行協定を打診';
   return options;
 }
 
@@ -73,6 +75,7 @@ export function preview(id,choice,s) {
   }[choice];
   if (id==='witness') {
     const route=agreement({...s,witness:choice});
+    if (choice==='direct') return ['交渉中','同行を打診','昼便の引渡証を添え、毎回の当番照会を条件にする。合意まで二日。名簿を扱う人が増える。'];
     if (choice==='relay') return ['白波島経由','個別確認','初日にゲンを通した縁で、中継港が袋の封印と受渡しを確認する。人の席は含まない。'];
     if (route==='wait') return ['未合意','祭りのみ','定期便は見送る。局員の立会いは放送が終わった後だけ。'];
     return ['定期便',route==='escort'?'当番限定':'個別確認',route==='escort'?
@@ -80,12 +83,27 @@ export function preview(id,choice,s) {
   }
 }
 
-export function objective(s,day) {
-  if (day<=7) return ['父娘の放送を届ける',
-    s.witness ? (day<5?'両港の返事待ち':{mail:'郵袋便あり',escort:'同行便あり',wait:'立会いのみ'}[agreement(s)]) : '航路は未定',
-    s.power ? (s.power==='light'?'七島に放送':'港内放送・新券あり') : '電源は未定'];
-  return ['次の当番に港を託す',
-    s.medicine ? (s.medicine==='wait' && !['bridge','pair'].includes(s.trust)?'薬は保留':'薬を発送') : '受領を調査',
-    s.logs ? (s.logs==='names'?'実名控えあり':'番号のみ・当日限り') : '保存範囲は未定',
-    s.rule ? {joint:'共同管理',central:'中央管理',local:'島別管理'}[s.rule] : '運営は未定'];
+export function wish(day,slot) {
+  const lines=[
+    'ミオ「父の声が届くうちに、隣で一通だけ読んでみたい」',
+    'ゲン「明日の朝も、無事に船を出したいんだ」',
+    'ミオ「私が休みでも、次の子が袋を運べたらな」',
+    'スズ「桟橋にも歌を待ってる子がいるの」',
+    'カイ「明日の仕入れに間に合わせたい」',
+    'ノア「沖の島まで、七つ全部に届けたいな」',
+    '父の手紙「最後の一行は、おまえに頼みたい」',
+    '診療所「夜の分だけでも、薬がほしいのです」',
+    'キリ「二度も同じ席の代金を払わせたくない」',
+    'ミオ「今日は父を、家で休ませたい」',
+    'ユイ「話してくれた人の名は守りたい」',
+    'ゲン「止めるなら、待たせる人に理由を話したい」',
+    'レン「働いた日のことだけ、証明してほしいんだ」',
+    'ノア「明日の当番が迷わないように」'
+  ];
+  if (day===7 && slot===1) return lines[5];
+  return lines[day-1];
+}
+
+export function role(day) {
+  return day<=3?'鑑定士':day<=7?'審査責任者':day<=11?'信頼基盤の設計者':'信頼基盤の運営責任者';
 }
